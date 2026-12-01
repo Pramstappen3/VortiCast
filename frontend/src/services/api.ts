@@ -1,7 +1,7 @@
 /**
  * Centralized API Client for VortiCast.
- * Configured via environment variables with graceful fallback to mock layer
- * when the backend server is offline or in demonstration mode.
+ * Configured via environment variables.
+ * When VITE_USE_MOCK_DATA=false, errors are propagated instead of silently falling back to mock data.
  */
 
 export interface ApiClientConfig {
@@ -16,8 +16,7 @@ const getEnvConfig = (): ApiClientConfig => {
 
   return {
     baseUrl: envBaseUrl || 'http://localhost:8000/api/v1',
-    // Default to true if not explicitly set to 'false'
-    useMock: envUseMock !== 'false',
+    useMock: envUseMock === 'true',
     timeoutMs: 8000,
   };
 };
@@ -35,13 +34,13 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * Standard HTTP GET wrapper with timeout and fallback
- */
-export async function apiGet<T>(endpoint: string, fallbackMockData?: T): Promise<T> {
-  // If explicitly configured for mock data, return mock immediately
+async function request<T>(
+  method: 'GET' | 'POST',
+  endpoint: string,
+  body?: unknown,
+  fallbackMockData?: T
+): Promise<T> {
   if (apiConfig.useMock && fallbackMockData !== undefined) {
-    // Simulate brief network latency for realistic UX
     await new Promise((resolve) => setTimeout(resolve, 150));
     return fallbackMockData;
   }
@@ -52,39 +51,43 @@ export async function apiGet<T>(endpoint: string, fallbackMockData?: T): Promise
   try {
     const url = `${apiConfig.baseUrl.replace(/\/$/, '')}/${endpoint.replace(/^\//, '')}`;
     const response = await fetch(url, {
-      method: 'GET',
+      method,
       headers: {
-        'Accept': 'application/json',
+        Accept: 'application/json',
         'Content-Type': 'application/json',
       },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
 
     clearTimeout(timeoutId);
 
     if (!response.ok) {
-      throw new ApiError(
-        `Backend request failed with status: ${response.status} ${response.statusText}`,
-        response.status
-      );
+      let detail = `${response.status} ${response.statusText}`;
+      try {
+        const errJson = await response.json();
+        if (errJson?.message) detail = errJson.message;
+      } catch {
+        // ignore non-JSON error body
+      }
+      throw new ApiError(detail, response.status, 'HTTP_ERROR');
     }
 
     return (await response.json()) as T;
   } catch (err: unknown) {
     clearTimeout(timeoutId);
-    
-    // If backend is unavailable or times out, gracefully use mock data if supplied
-    if (fallbackMockData !== undefined) {
-      console.warn(
-        `[VortiCast API Client] Backend request to ${endpoint} failed. Falling back to demonstration dataset.`,
-        err
-      );
-      return fallbackMockData;
-    }
-
+    if (err instanceof ApiError) throw err;
     if (err instanceof Error) {
       throw new ApiError(err.message, undefined, 'NETWORK_ERROR');
     }
     throw new ApiError('An unknown network error occurred', undefined, 'UNKNOWN_ERROR');
   }
+}
+
+export async function apiGet<T>(endpoint: string, fallbackMockData?: T): Promise<T> {
+  return request<T>('GET', endpoint, undefined, fallbackMockData);
+}
+
+export async function apiPost<TReq, TRes>(endpoint: string, body: TReq): Promise<TRes> {
+  return request<TRes>('POST', endpoint, body);
 }

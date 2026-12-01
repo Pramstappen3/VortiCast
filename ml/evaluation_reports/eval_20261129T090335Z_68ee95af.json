@@ -1,0 +1,28 @@
+{
+  "evaluation_id": "68ee95af-9081-4228-8084-f70f9026bf6a",
+  "evaluated_at_utc": "2026-11-29T09:03:35.809041+00:00",
+  "model_name": "BaselineRidgeTrackModel",
+  "model_version": "2.0.0",
+  "dataset_name": "ibtracs_last3years_clean.csv",
+  "dataset_split": "test",
+  "evaluation_method": "storm_aware_chronological_holdout",
+  "forecast_horizon_hours": 24,
+  "track_sample_count": 6211,
+  "intensity_sample_count": 1286,
+  "track_metrics": {
+    "mean_error_km": 180.68,
+    "median_error_km": 148.95,
+    "max_error_km": 1042.07,
+    "latitude_mae_deg": 0.934,
+    "longitude_mae_deg": 1.512
+  },
+  "intensity_metrics": {
+    "wind_mae_kts": 12.78,
+    "wind_rmse_kts": 18.14
+  },
+  "limitations": [
+    "Evaluated on identical 124-storm chronological holdout (2025-10-03 to 2026-11-20).",
+    "IBTrACS WMO_WIND mixes 1-min and 10-min averaging periods across reporting agencies.",
+    "Excluded 4925 wind pair(s) due to missing/NaN observations."
+  ]
+}

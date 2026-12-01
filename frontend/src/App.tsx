@@ -5,6 +5,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { LiveCyclonesPage } from './pages/LiveCyclonesPage';
 import { TrackPredictionPage } from './pages/TrackPredictionPage';
 import { CycloneAnalysisPage } from './pages/CycloneAnalysisPage';
+import { EnvironmentalAnalyticsPage } from './pages/EnvironmentalAnalyticsPage';
 import { HistoricalDataPage } from './pages/HistoricalDataPage';
 import { ModelPerformancePage } from './pages/ModelPerformancePage';
 import { PredictionUpdatesPage } from './pages/PredictionUpdatesPage';
@@ -15,6 +16,7 @@ import { cycloneService } from './services/cycloneService';
 import { predictionService } from './services/predictionService';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { Button } from './components/ui/Button';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 
 export const App: React.FC = () => {
   const [cyclones, setCyclones] = useState<Cyclone[]>([]);
@@ -39,16 +41,13 @@ export const App: React.FC = () => {
     setError(null);
 
     try {
-      // 1. Fetch Summary Stats and Active Cyclones concurrently
-      const [statsRes, cyclonesRes, updatesRes] = await Promise.all([
+      const [statsRes, cyclonesRes] = await Promise.all([
         cycloneService.getSummaryStats(),
         cycloneService.getActiveCyclones(),
-        predictionService.getRecentPredictionUpdates(),
       ]);
 
       setSummaryStats(statsRes);
       setCyclones(cyclonesRes);
-      setPredictionUpdates(updatesRes);
 
       // 2. Select initial or preserved cyclone
       let current = selectedCyclone;
@@ -57,10 +56,17 @@ export const App: React.FC = () => {
         setSelectedCyclone(current);
       }
 
-      // 3. If a cyclone is selected, load its trajectory prediction
+      // 3. If a cyclone is selected, load its trajectory prediction and updates
       if (current) {
-        const predRes = await predictionService.getPredictionForCyclone(current.id);
+        const [predRes, updatesRes] = await Promise.all([
+          predictionService.getPredictionForCyclone(current.id),
+          predictionService.getRecentPredictionUpdates(current.id),
+        ]);
         setCurrentPrediction(predRes);
+        setPredictionUpdates(updatesRes);
+      } else {
+        setCurrentPrediction(null);
+        setPredictionUpdates([]);
       }
     } catch (err: any) {
       console.error('[VortiCast] Error initializing data pipelines:', err);
@@ -75,15 +81,20 @@ export const App: React.FC = () => {
     loadData();
   }, []);
 
-  // Whenever selected cyclone changes, fetch its corresponding forecast trajectory
+  // Whenever selected cyclone changes, fetch its corresponding forecast trajectory & updates
   const handleSelectCyclone = async (cyclone: Cyclone) => {
     setSelectedCyclone(cyclone);
     try {
-      const pred = await predictionService.getPredictionForCyclone(cyclone.id);
+      const [pred, updates] = await Promise.all([
+        predictionService.getPredictionForCyclone(cyclone.id),
+        predictionService.getRecentPredictionUpdates(cyclone.id),
+      ]);
       setCurrentPrediction(pred);
+      setPredictionUpdates(updates);
     } catch (err) {
       console.error('[VortiCast] Error fetching prediction for cyclone:', cyclone.id, err);
       setCurrentPrediction(null);
+      setPredictionUpdates([]);
     }
   };
 
@@ -113,8 +124,9 @@ export const App: React.FC = () => {
   }
 
   return (
-    <BrowserRouter>
-      <Routes>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <Routes>
         <Route
           element={
             <Layout
@@ -160,6 +172,7 @@ export const App: React.FC = () => {
                 onSelectCyclone={handleSelectCyclone}
                 prediction={currentPrediction}
                 windUnit={windUnit}
+                onPredictionGenerated={() => loadData(true)}
               />
             }
           />
@@ -172,6 +185,16 @@ export const App: React.FC = () => {
                 onSelectCyclone={handleSelectCyclone}
                 prediction={currentPrediction}
                 windUnit={windUnit}
+              />
+            }
+          />
+          <Route
+            path="/environmental-analytics"
+            element={
+              <EnvironmentalAnalyticsPage
+                cyclones={cyclones}
+                selectedCyclone={selectedCyclone}
+                onSelectCyclone={handleSelectCyclone}
               />
             }
           />
@@ -201,6 +224,7 @@ export const App: React.FC = () => {
         </Route>
       </Routes>
     </BrowserRouter>
+    </ErrorBoundary>
   );
 };
 

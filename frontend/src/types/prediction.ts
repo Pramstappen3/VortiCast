@@ -7,6 +7,41 @@ export interface ForecastPoint extends TrackPoint {
   intensityCategory: CycloneCategory;
 }
 
+export interface PredictionWarning {
+  code: string;
+  severity: 'HIGH' | 'MEDIUM' | 'LOW' | string;
+  message: string;
+}
+
+export interface PredictionProvenance {
+  trackModelName: string | null;
+  trackModelVersion: string | null;
+  intensityModelName: string | null;
+  intensityModelVersion: string | null;
+  provenanceComplete: boolean;
+  forecastHorizonHours: number | null;
+  inputObservationCount: number;
+  inputSnapshotId: string | null;
+  environmentalFeaturesUsed: boolean;
+  authenticEnvironmentalFeaturesReady: number;
+}
+
+export interface PredictionIntelligence {
+  reliabilityTier: 'HIGH' | 'MODERATE' | 'LOW' | string;
+  reliabilityBasis: string;
+  heuristicScore: number;
+  inputQualityStatus: 'GOOD' | 'DEGRADED' | 'INSUFFICIENT' | string;
+  observationCount: number;
+  missingWindCount: number;
+  missingPressureCount: number;
+  invalidMeasurementCount: number;
+  observationGapHours: number | null;
+  isStaleInput: boolean;
+  warnings: PredictionWarning[];
+  provenance: PredictionProvenance;
+  limitations: string[];
+}
+
 export interface PredictionRun {
   id: string;
   cycloneId: string;
@@ -14,9 +49,10 @@ export interface PredictionRun {
   modelName: string;
   modelShortCode: string; // e.g. 'VC-NET-V2', 'IFS', 'GFS'
   issueTime: string;
-  confidenceScore: number; // 0 to 100%
+  confidenceScore?: number; // only for legacy mock mode
   points: ForecastPoint[];
   ensembleSpreadKm: number;
+  intelligence?: PredictionIntelligence;
 }
 
 export interface PredictionUpdateDelta {
@@ -42,6 +78,12 @@ export interface PredictionUpdateDelta {
   trackShiftKm: number;
   intensityShiftKnots: number;
   explanation: string | null;
+  reasonCodes?: string[];
+  evidenceCompleteness?: string;
+  modelVersionChanged?: boolean;
+  previousModelVersion?: string | null;
+  currentModelVersion?: string | null;
+  limitations?: string[];
   environmentalFactors?: {
     verticalWindShear?: string;
     seaSurfaceTemp?: string;

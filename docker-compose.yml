@@ -1,18 +1,76 @@
-version: '3.8'
-
 services:
   db:
     image: postgres:16-alpine
     container_name: vorticast-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: vorticast
-      POSTGRES_PASSWORD: vorticast_password
-      POSTGRES_DB: vorticast
+      POSTGRES_USER: ${POSTGRES_USER:-vorticast}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-vorticast}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vorticast} -d ${POSTGRES_DB:-vorticast}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  ml-service:
+    build:
+      context: ./ml-service
+      dockerfile: Dockerfile
+    container_name: vorticast-ml-service
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8001
+      VORTICAST_MODEL_VERSION: ${VORTICAST_MODEL_VERSION:-1.0.0}
+      MODEL_ARTIFACTS_DIR: /app/saved_models
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./ml/saved_models:/app/saved_models:ro
+
+  backend-java:
+    build:
+      context: ./backend-java
+      dockerfile: Dockerfile
+    container_name: vorticast-backend-java
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      ml-service:
+        condition: service_started
+    environment:
+      PORT: 8000
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-vorticast}
+      POSTGRES_USER: ${POSTGRES_USER:-vorticast}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      ML_SERVICE_BASE_URL: http://ml-service:8001/ml/v1
+      VORTICAST_INTERNAL_IMPORT_TOKEN: ${VORTICAST_INTERNAL_IMPORT_TOKEN:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: vorticast-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend-java
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000/api/v1
+      VITE_USE_MOCK_DATA: "false"
+    ports:
+      - "5173:5173"
 
 volumes:
   postgres_data:

@@ -2,7 +2,7 @@ import React from 'react';
 import { CycloneSummaryStats } from '../../types/cyclone';
 import { Card } from '../ui/Card';
 import { Skeleton } from '../ui/Skeleton';
-import { Wind, Activity, Gauge, Clock, ShieldCheck } from 'lucide-react';
+import { Wind, Activity, Clock, ShieldCheck } from 'lucide-react';
 import { formatIsoDate } from '../../utils/formatters';
 
 interface SummaryCardsProps {
@@ -52,7 +52,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ stats, loading }) =>
     },
     {
       title: 'AI Forecast Confidence',
-      value: stats.averageConfidencePct !== null ? `${stats.averageConfidencePct.toFixed(1)}%` : 'N/A',
+      value: typeof stats.averageConfidencePct === 'number' ? `${stats.averageConfidencePct.toFixed(1)}%` : 'N/A',
       subtext: 'Track ensemble concordance',
       icon: ShieldCheck,
       iconColor: 'text-emerald-400',

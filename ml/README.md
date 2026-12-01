@@ -2,7 +2,7 @@
 
 This directory contains the Machine Learning (ML) research, data processing, and predictive modeling environment for **VortiCast**, a cyclone prediction and analysis platform.
 
-The ML module is designed to operate independently during experimentation, research, and model training, while structuring model artifacts and inference routines for seamless integration with the VortiCast FastAPI backend (`backend/app`).
+The ML module is designed to operate independently during experimentation, research, and model training, while structuring model artifacts and evaluation metadata for seamless integration with the VortiCast ML inference service (`ml-service/`) and Java Spring Boot backend (`backend-java/`).
 
 ---
 

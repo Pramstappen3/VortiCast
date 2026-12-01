@@ -4,14 +4,8 @@ import { Card, CardHeader, CardContent } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { 
   Activity, 
-  ArrowRight, 
   Clock, 
-  Wind, 
-  Gauge, 
-  AlertCircle,
-  HelpCircle,
-  Sparkles,
-  Layers
+  HelpCircle
 } from 'lucide-react';
 import { formatCoordinates, formatWindSpeed, formatIsoDate } from '../../utils/formatters';
 
@@ -22,7 +16,6 @@ interface RecentPredictionUpdatesProps {
 
 export const RecentPredictionUpdates: React.FC<RecentPredictionUpdatesProps> = ({
   updates,
-  loading = false,
 }) => {
   return (
     <Card className="flex flex-col">
@@ -98,7 +91,9 @@ export const RecentPredictionUpdates: React.FC<RecentPredictionUpdatesProps> = (
                           Updated Prediction
                         </span>
                         <div className="flex items-center gap-1 text-[11px] font-mono">
-                          <span className="text-cyan-300">Δ {update.trackShiftKm.toFixed(1)} km</span>
+                          <span className="text-cyan-300">
+                            Δ {typeof update.trackShiftKm === 'number' ? update.trackShiftKm.toFixed(1) : '0.0'} km
+                          </span>
                           <span className="text-slate-500">•</span>
                           <span className={isIntensityUp ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold'}>
                             {isIntensityUp ? `+${update.intensityShiftKnots}` : update.intensityShiftKnots} kt
@@ -139,6 +134,32 @@ export const RecentPredictionUpdates: React.FC<RecentPredictionUpdatesProps> = (
                           <HelpCircle className="h-4 w-4 text-slate-400 flex-shrink-0" />
                           <span>Prediction change explanations are not available yet.</span>
                         </div>
+                      )}
+
+                      {(update.reasonCodes?.length || update.previousModelVersion !== undefined) && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                          {update.reasonCodes?.map((code) => (
+                            <Badge key={code} variant="cyan" size="sm">
+                              {code}
+                            </Badge>
+                          ))}
+                          {update.evidenceCompleteness && (
+                            <Badge variant="slate" size="sm">
+                              Evidence: {update.evidenceCompleteness}
+                            </Badge>
+                          )}
+                          <span className="text-slate-400 ml-1">
+                            Model: {update.previousModelVersion ?? 'Not recorded'} → {update.currentModelVersion ?? 'Not recorded'}
+                          </span>
+                        </div>
+                      )}
+
+                      {update.limitations && update.limitations.length > 0 && (
+                        <ul className="mt-2 list-disc pl-4 text-[11px] text-slate-400 space-y-0.5">
+                          {update.limitations.map((lim, idx) => (
+                            <li key={idx}>{lim}</li>
+                          ))}
+                        </ul>
                       )}
                     </div>
 

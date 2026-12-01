@@ -32,13 +32,21 @@ ENV/
 .env.local
 *.local
 !.env.example
-!backend/.env.example
+!backend-java/.env.example
+!ml-service/.env.example
 !frontend/.env.example
 
-# Databases
+# Java / Maven
+backend-java/target/
+
+# Databases & Dumps
 *.db
 *.sqlite
 *.sqlite3
+*.dump
+*.sql.gz
+*.bak
+backups/
 
 # Testing and Quality
 .pytest_cache/
@@ -59,12 +67,6 @@ data/processed/*
 !data/processed/.gitkeep
 data/artifacts/*
 !data/artifacts/.gitkeep
-backend/data/raw/*
-!backend/data/raw/.gitkeep
-backend/data/processed/*
-!backend/data/processed/.gitkeep
-backend/data/artifacts/*
-!backend/data/artifacts/.gitkeep
 
 # Frontend / Node
 node_modules/

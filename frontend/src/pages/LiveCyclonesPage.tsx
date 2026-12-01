@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Cyclone } from '../types/cyclone';
-import { Card, CardHeader, CardContent } from '../components/ui/Card';
+import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { 
@@ -8,13 +8,9 @@ import {
   Filter, 
   ArrowUpDown, 
   Wind, 
-  Gauge, 
-  MapPin, 
-  ExternalLink,
-  ShieldAlert,
-  ArrowRight
+  ExternalLink
 } from 'lucide-react';
-import { formatCoordinates, formatWindSpeed, formatPressure, getCategoryBadgeStyle, formatIsoDate } from '../utils/formatters';
+import { formatCoordinates, formatWindSpeed, formatPressure, getCategoryBadgeStyle } from '../utils/formatters';
 import { useNavigate } from 'react-router-dom';
 
 interface LiveCyclonesPageProps {

@@ -7,8 +7,7 @@ import { SelectedCycloneDetails } from '../components/dashboard/SelectedCycloneD
 import { PredictionOverview } from '../components/dashboard/PredictionOverview';
 import { RecentPredictionUpdates } from '../components/dashboard/RecentPredictionUpdates';
 import { CycloneAnalysisCharts } from '../components/charts/CycloneAnalysisCharts';
-import { Card, CardHeader, CardContent } from '../components/ui/Card';
-import { Map, Layers, Radio, AlertTriangle } from 'lucide-react';
+import { Map } from 'lucide-react';
 
 interface DashboardPageProps {
   cyclones: Cyclone[];

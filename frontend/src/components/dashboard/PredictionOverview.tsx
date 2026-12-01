@@ -2,16 +2,14 @@ import React from 'react';
 import { PredictionRun } from '../../types/prediction';
 import { Cyclone } from '../../types/cyclone';
 import { Card, CardHeader, CardContent } from '../ui/Card';
-import { Badge } from '../ui/Badge';
 import { 
   Compass, 
-  Clock, 
-  ShieldCheck, 
   TrendingUp, 
   TrendingDown, 
   Info,
-  Calendar
+  AlertTriangle
 } from 'lucide-react';
+import { Badge } from '../ui/Badge';
 import { 
   formatCoordinates, 
   formatWindSpeed, 
@@ -61,7 +59,9 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-400 hidden sm:inline">Ensemble Spread:</span>
             <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-cyan-950/80 text-cyan-300 border border-cyan-800">
-              ±{prediction.ensembleSpreadKm.toFixed(1)} km
+              {typeof prediction.ensembleSpreadKm === 'number'
+                ? `±${prediction.ensembleSpreadKm.toFixed(1)} km`
+                : 'N/A'}
             </span>
           </div>
         }
@@ -80,10 +80,68 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
               <span className="text-slate-300">Predicted AI Horizon (+12h to +120h)</span>
             </div>
           </div>
-          <div className="text-[11px] font-mono text-cyan-400 font-semibold hidden md:block">
-            Confidence: {prediction.confidenceScore.toFixed(1)}%
+          <div className="text-[11px] font-mono text-cyan-400 font-semibold hidden md:flex items-center gap-2">
+            {prediction.intelligence ? (
+              <>
+                <span className="text-slate-400">Reliability (Heuristic):</span>
+                <Badge
+                  variant={
+                    prediction.intelligence.reliabilityTier === 'HIGH'
+                      ? 'emerald'
+                      : prediction.intelligence.reliabilityTier === 'MODERATE'
+                        ? 'amber'
+                        : 'rose'
+                  }
+                  size="sm"
+                >
+                  {prediction.intelligence.reliabilityTier}
+                </Badge>
+              </>
+            ) : (
+              <span>
+                Confidence:{' '}
+                {typeof prediction.confidenceScore === 'number'
+                  ? `${prediction.confidenceScore.toFixed(1)}%`
+                  : 'N/A'}
+              </span>
+            )}
           </div>
         </div>
+
+        {/* Intelligence Warnings & Provenance */}
+        {prediction.intelligence && (
+          <div className="space-y-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-navy-950/60 border border-slate-800/80 text-slate-300">
+              <span>
+                Input Quality:{' '}
+                <strong className="text-slate-100">{prediction.intelligence.inputQualityStatus}</strong>{' '}
+                ({prediction.intelligence.observationCount} obs)
+              </span>
+              <span className="font-mono text-[11px] text-slate-400">
+                Snapshot: {prediction.intelligence.provenance.inputSnapshotId || 'Not recorded'}
+              </span>
+            </div>
+
+            {prediction.intelligence.warnings.length > 0 && (
+              <div className="px-3 py-2 rounded-lg bg-amber-950/30 border border-amber-700/40 space-y-1">
+                {prediction.intelligence.warnings.map((w, idx) => (
+                  <div key={idx} className="flex items-start gap-2 text-amber-200 text-[11px]">
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>[{w.severity}] {w.code}:</strong> {w.message}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {prediction.intelligence.limitations.length > 0 && (
+              <div className="px-3 py-2 rounded-lg bg-slate-900/60 border border-slate-800/60 text-[11px] text-slate-400">
+                {prediction.intelligence.limitations[0]}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Forecast Points Table */}
         <div className="overflow-x-auto rounded-lg border border-slate-800">
@@ -101,24 +159,28 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
             </thead>
             <tbody className="divide-y divide-slate-800/70 font-mono">
               {/* Initial 0h point from observed fix for comparison */}
-              <tr className="bg-amber-950/10 text-slate-200">
-                <td className="py-2.5 px-3 font-semibold text-amber-400">0h (Fix)</td>
-                <td className="py-2.5 px-3 text-slate-400">{formatIsoDate(cyclone.current.timestamp)}</td>
-                <td className="py-2.5 px-3 text-slate-200">{formatCoordinates(cyclone.current.lat, cyclone.current.lon)}</td>
-                <td className="py-2.5 px-3">
-                  <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300 border border-slate-700">
-                    {cyclone.current.category}
-                  </span>
-                </td>
-                <td className="py-2.5 px-3 font-bold text-amber-300">{formatWindSpeed(cyclone.current.windSpeedKnots, windUnit)}</td>
-                <td className="py-2.5 px-3 text-slate-300">{formatPressure(cyclone.current.centralPressureHpa)}</td>
-                <td className="py-2.5 px-3 text-right text-slate-500">±0 km</td>
-              </tr>
+              {cyclone.current && (
+                <tr className="bg-amber-950/10 text-slate-200">
+                  <td className="py-2.5 px-3 font-semibold text-amber-400">0h (Fix)</td>
+                  <td className="py-2.5 px-3 text-slate-400">{formatIsoDate(cyclone.current.timestamp)}</td>
+                  <td className="py-2.5 px-3 text-slate-200">{formatCoordinates(cyclone.current.lat, cyclone.current.lon)}</td>
+                  <td className="py-2.5 px-3">
+                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300 border border-slate-700">
+                      {cyclone.current.category}
+                    </span>
+                  </td>
+                  <td className="py-2.5 px-3 font-bold text-amber-300">{formatWindSpeed(cyclone.current.windSpeedKnots, windUnit)}</td>
+                  <td className="py-2.5 px-3 text-slate-300">{formatPressure(cyclone.current.centralPressureHpa)}</td>
+                  <td className="py-2.5 px-3 text-right text-slate-500">±0 km</td>
+                </tr>
+              )}
 
               {/* Predicted forecast steps */}
               {prediction.points.map((pt) => {
                 const badgeStyle = getCategoryBadgeStyle(pt.intensityCategory);
-                const windDiff = pt.windSpeedKnots - cyclone.current.windSpeedKnots;
+                const windDiff = cyclone.current
+                  ? pt.windSpeedKnots - cyclone.current.windSpeedKnots
+                  : 0;
 
                 return (
                   <tr key={pt.id} className="hover:bg-slate-800/30 transition-colors">

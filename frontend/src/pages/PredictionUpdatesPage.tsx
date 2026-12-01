@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
 import { PredictionUpdateDelta } from '../types/prediction';
 import { RecentPredictionUpdates } from '../components/dashboard/RecentPredictionUpdates';
-import { Card, CardHeader, CardContent } from '../components/ui/Card';
-import { Badge } from '../components/ui/Badge';
-import { Activity, Clock, Filter, AlertCircle } from 'lucide-react';
+import { Activity, Filter } from 'lucide-react';
 
 interface PredictionUpdatesPageProps {
   updates: PredictionUpdateDelta[];

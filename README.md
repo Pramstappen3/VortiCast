@@ -30,37 +30,29 @@
 
 ```text
 VortiCast/
-├── backend/                     # FastAPI backend & ML pipeline
+├── backend-java/                # Primary Java 21 + Spring Boot 3.4 backend (port 8000)
+│   ├── src/main/java/com/vorticast/
+│   │   ├── controller/          # REST controllers (Health, Storms, Predictions)
+│   │   ├── service/             # Business logic, analytics, prediction orchestration & explanations
+│   │   ├── client/              # HTTP RestClient to Python ML service
+│   │   ├── entity/              # JPA entities (Storm, Observation, Prediction, PredictionExplanation)
+│   │   ├── repository/          # Spring Data JPA repositories
+│   │   └── exception/           # Domain exceptions & global error handler
+│   ├── src/main/resources/
+│   │   ├── application.yml      # Spring Boot & PostgreSQL configuration
+│   │   └── db/migration/        # Flyway SQL migrations (V1__initial_schema.sql)
+│   ├── pom.xml                  # Maven build & dependencies
+│   ├── Dockerfile               # Java backend container
+│   └── .env.example             # Java backend environment template
+├── ml-service/                  # Standalone Python + FastAPI ML inference service (port 8001)
 │   ├── app/
-│   │   ├── main.py              # FastAPI application entry point, CORS, lifespan
-│   │   ├── core/
-│   │   │   ├── config.py        # Pydantic Settings & environment variables
-│   │   │   ├── logging.py       # Structured logging configuration
-│   │   │   └── exceptions.py    # Domain exceptions and uniform JSON error handlers
-│   │   ├── api/
-│   │   │   ├── deps.py          # Database session dependencies
-│   │   │   └── v1/
-│   │   │       ├── router.py    # API v1 route aggregator
-│   │   │       └── endpoints/
-│   │   │           ├── health.py    # Health check & artifact detection
-│   │   │           ├── storms.py    # Storms, observations, & analytics
-│   │   │           └── predictions.py # Inference & change explanations
-│   │   ├── schemas/             # Pydantic request and response models
-│   │   ├── models/              # SQLAlchemy 2.x ORM models
-│   │   ├── db/                  # Engine & SessionLocal
-│   │   ├── repositories/        # Data access layer
-│   │   ├── services/            # Business logic (ingestion, analytics, prediction, comparison)
-│   │   ├── ml/                  # Feature extraction, baseline models, inference
-│   │   └── utils/               # Datetime & Haversine geospatial calculations
-│   ├── training/                # Dataset preparation, training, and evaluation scripts
-│   ├── scripts/                 # Dataset import CLI tool
-│   ├── tests/                   # Pytest automated test suite (24 tests)
-│   ├── data/                    # Raw, processed, and model artifacts (.joblib)
-│   ├── alembic/                 # Database migration scripts
-│   ├── alembic.ini              # Alembic configuration
-│   ├── requirements.txt         # Pinned backend dependencies
-│   ├── pyproject.toml           # Backend packaging and tool configurations
-│   └── .env.example             # Backend environment template
+│   │   ├── api/endpoints/       # /ml/v1/health & /ml/v1/predict
+│   │   ├── ml/                  # Feature extraction & baseline models
+│   │   ├── schemas/             # Pydantic request/response contracts
+│   │   └── services/            # ModelLoader & InferenceService
+│   ├── tests/                   # Automated ML service tests
+│   ├── Dockerfile               # ML service container
+│   └── .env.example             # ML service environment template
 ├── frontend/                    # React 18 + Vite + TypeScript dashboard
 │   ├── src/
 │   │   ├── components/          # Reusable UI cards, maps, charts, and layouts
@@ -101,32 +93,29 @@ VortiCast/
 - Node.js 18+ and npm.
 - Optional: Docker and Docker Compose (if using PostgreSQL).
 
-### Backend Setup
-1. Navigate to the `backend/` directory:
+### Main Backend Setup (`backend-java/`)
+1. Navigate to the `backend-java/` directory:
    ```bash
-   cd backend
+   cd backend-java
    ```
-2. Create and activate a Python virtual environment:
-   ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   ```
-3. Install backend dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. Create your local backend environment file from the template:
+2. Create your local environment file from the template:
    ```bash
    cp .env.example .env
    ```
-   * VortiCast defaults to zero-configuration **SQLite** (`vorticast.db`), allowing immediate local development.
-   * For local PostgreSQL, start the container (`docker compose up -d`) and set `DATABASE_URL` in `backend/.env`:
-     ```env
-     DATABASE_URL="postgresql+psycopg2://vorticast:vorticast_password@localhost:5432/vorticast"
-     ```
-5. Apply database migrations:
+3. Start PostgreSQL 16 (`docker compose up -d db`) and run tests:
    ```bash
-   alembic upgrade head
+   mvn test
+   ```
+
+### ML Inference Service Setup (`ml-service/`)
+1. Navigate to `ml-service/` and copy `.env.example` to `.env`:
+   ```bash
+   cd ml-service
+   cp .env.example .env
+   ```
+2. Ensure trained `.joblib` artifacts are present in `ml/saved_models/` and run:
+   ```bash
+   uvicorn app.main:app --host 0.0.0.0 --port 8001
    ```
 
 ### Frontend Setup
@@ -186,18 +175,15 @@ VortiCast/
 
 ## 4. Running the Applications
 
-### Start Backend API Server:
+### Start Main Java Backend (port 8000):
 ```bash
-cd backend
-source .venv/bin/activate
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+cd backend-java
+mvn spring-boot:run
 ```
 
 Once running:
-- **API Root**: [http://localhost:8000/](http://localhost:8000/)
-- **Interactive Swagger Documentation**: [http://localhost:8000/docs](http://localhost:8000/docs)
-- **Alternative ReDoc**: [http://localhost:8000/redoc](http://localhost:8000/redoc)
-- **Health Endpoint**: [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health)
+- **API Root**: [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health)
+- **ML Service Health**: [http://localhost:8001/ml/v1/health](http://localhost:8001/ml/v1/health)
 
 ### Start Frontend Development Server:
 ```bash
@@ -374,9 +360,9 @@ npm run build
 
 ## 10. Troubleshooting
 
-- **Error: `ModelNotTrainedException` (503 Service Unavailable)**:
-  Run `python training/train_baseline.py` to train and serialize the baseline models before requesting forecast predictions.
+- **Error: `MODEL_NOT_AVAILABLE` (503 Service Unavailable)**:
+  Verify `ml-service/` is running and `MODEL_ARTIFACTS_DIR` points to `ml/saved_models/` containing the verified `.joblib` model artifacts. To retrain or evaluate models in the research environment, use `ml/` (see `ml/README.md`).
 - **Error: `InsufficientObservationsException` (400 Bad Request)**:
-  A storm must have at least 2 chronological observations in the database to extract movement dynamics and speed.
+  A storm must have at least 2 chronological observations in PostgreSQL to extract movement dynamics and speed.
 - **PostgreSQL Connection Error**:
-  Verify the database is running or set `DATABASE_URL="sqlite:///./vorticast.db"` in `.env` for local SQLite development.
+  Verify the `postgres` service is running (`docker compose up -d db`) and `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` are configured in `.env`.

@@ -21,12 +21,32 @@ export function formatPressure(hpa?: number): string {
   return `${hpa} hPa`;
 }
 
-export function getCategoryBadgeStyle(category: CycloneCategory | string): {
+export function classifyWindCategory(windKnots: number | null | undefined): CycloneCategory {
+  const kts = windKnots ?? 0;
+  if (kts >= 137) return 'Category 5';
+  if (kts >= 113) return 'Category 4';
+  if (kts >= 96) return 'Category 3';
+  if (kts >= 83) return 'Category 2';
+  if (kts >= 64) return 'Category 1';
+  if (kts >= 48) return 'Severe Cyclonic Storm';
+  if (kts >= 34) return 'Tropical Storm';
+  return 'Tropical Depression';
+}
+
+export function getCategoryBadgeStyle(category?: CycloneCategory | string | null): {
   bg: string;
   text: string;
   border: string;
   label: string;
 } {
+  if (!category) {
+    return {
+      bg: 'bg-slate-800/70',
+      text: 'text-slate-300',
+      border: 'border-slate-700/60',
+      label: 'Classification unavailable',
+    };
+  }
   const catLower = category.toLowerCase();
 
   if (catLower.includes('cat 5') || catLower.includes('category 5') || catLower.includes('super')) {

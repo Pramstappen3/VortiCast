@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { 
   MapContainer, 
   TileLayer, 
@@ -10,10 +10,16 @@ import {
   useMap 
 } from 'react-leaflet';
 import L from 'leaflet';
-import { Cyclone, TrackPoint } from '../../types/cyclone';
+import { Cyclone } from '../../types/cyclone';
 import { ForecastPoint } from '../../types/prediction';
 import { formatCoordinates, formatWindSpeed, formatPressure, getCategoryBadgeStyle } from '../../utils/formatters';
-import { Wind, Navigation, AlertTriangle } from 'lucide-react';
+import {
+  GIBS_LAYERS,
+  buildGibsTileUrl,
+  getUtcDateString,
+  validateGibsSelection,
+} from '../../config/gibsLayers';
+import { AlertTriangle, Satellite, Loader2, SlidersHorizontal } from 'lucide-react';
 
 interface CycloneMapProps {
   cyclones: Cyclone[];
@@ -71,15 +77,60 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
   showHistoricalTrack = true,
 }) => {
   // Tile server configuration from env or fallback
-  const tileUrl = import.meta.env.VITE_MAP_TILE_URL || 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-  const tileAttribution = import.meta.env.VITE_MAP_ATTRIBUTION || '&copy; OpenStreetMap contributors &copy; CARTO';
+  const tileUrl = import.meta.env.VITE_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  const tileAttribution = import.meta.env.VITE_MAP_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+
+  const todayUtc = getUtcDateString(0);
+  const yesterdayUtc = getUtcDateString(-1);
+
+  const [satelliteEnabled, setSatelliteEnabled] = useState<boolean>(false);
+  const [controlsExpanded, setControlsExpanded] = useState<boolean>(false);
+  const [selectedLayerId, setSelectedLayerId] = useState<string>(GIBS_LAYERS[0].id);
+  const [selectedDate, setSelectedDate] = useState<string>(yesterdayUtc);
+  const [hasCustomDate, setHasCustomDate] = useState<boolean>(false);
+  const [opacity, setOpacity] = useState<number>(0.65);
+  const [tileLoading, setTileLoading] = useState<boolean>(false);
+  const [tileError, setTileError] = useState<string | null>(null);
+
+  // Align default satellite date to the selected cyclone's observation date when available
+  useEffect(() => {
+    if (hasCustomDate) return;
+    const obsTs = selectedCyclone?.current?.timestamp;
+    if (obsTs && /^\d{4}-\d{2}-\d{2}/.test(obsTs)) {
+      const obsDate = obsTs.slice(0, 10);
+      if (obsDate <= todayUtc) {
+        setSelectedDate(obsDate);
+      }
+    }
+  }, [selectedCyclone?.id, selectedCyclone?.current?.timestamp, hasCustomDate, todayUtc]);
+
+  const gibsValidation = useMemo(
+    () => validateGibsSelection(selectedLayerId, selectedDate, todayUtc),
+    [selectedLayerId, selectedDate, todayUtc]
+  );
+
+  const activeGibsLayer = gibsValidation.valid ? gibsValidation.layer : null;
+  const gibsTileUrl = activeGibsLayer ? buildGibsTileUrl(activeGibsLayer, selectedDate) : null;
+
+  useEffect(() => {
+    setTileError(null);
+    if (satelliteEnabled && gibsTileUrl) {
+      setTileLoading(true);
+    } else {
+      setTileLoading(false);
+    }
+  }, [satelliteEnabled, gibsTileUrl]);
 
   // Fallback map center
-  const defaultCenter: [number, number] = selectedCyclone
-    ? [selectedCyclone.current.lat, selectedCyclone.current.lon]
-    : cyclones.length > 0
-    ? [cyclones[0].current.lat, cyclones[0].current.lon]
-    : [20.0, 90.0];
+  const firstWithCoords = cyclones.find(
+    (c) => c.current?.lat != null && c.current?.lon != null
+  );
+  const defaultCenter: [number, number] =
+    selectedCyclone?.current?.lat != null && selectedCyclone?.current?.lon != null
+      ? [selectedCyclone.current.lat, selectedCyclone.current.lon]
+      : firstWithCoords?.current
+      ? [firstWithCoords.current.lat, firstWithCoords.current.lon]
+      : [20.0, 90.0];
 
   if (cyclones.length === 0) {
     return (
@@ -98,12 +149,128 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
 
   // Build coordinates for predicted trajectory
   const forecastCoords: [number, number][] = [
-    ...(selectedCyclone ? [[selectedCyclone.current.lat, selectedCyclone.current.lon] as [number, number]] : []),
+    ...(selectedCyclone?.current?.lat != null && selectedCyclone?.current?.lon != null
+      ? [[selectedCyclone.current.lat, selectedCyclone.current.lon] as [number, number]]
+      : []),
     ...forecastPoints.map((pt) => [pt.lat, pt.lon] as [number, number]),
   ];
 
   return (
     <div className="relative w-full h-full min-h-[460px] rounded-xl overflow-hidden border border-slate-800 shadow-panel">
+      {/* NASA GIBS Satellite Layer Control Panel */}
+      <div className="absolute top-3 left-14 z-[400] max-w-xs">
+        <div className="bg-navy-900/90 backdrop-blur-md border border-slate-800 rounded-lg shadow-lg text-xs text-slate-200">
+          <div className="flex items-center justify-between gap-2 px-2.5 py-2">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !satelliteEnabled;
+                setSatelliteEnabled(next);
+                if (next) setControlsExpanded(true);
+              }}
+              className={`flex items-center gap-1.5 px-2 py-1 rounded font-semibold transition-colors ${
+                satelliteEnabled
+                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                  : 'bg-navy-950 text-slate-300 border border-slate-700 hover:border-slate-600'
+              }`}
+              aria-pressed={satelliteEnabled}
+            >
+              <Satellite className="h-3.5 w-3.5" />
+              <span>{satelliteEnabled ? 'Satellite: ON' : 'Satellite: OFF'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setControlsExpanded((v) => !v)}
+              className="p-1 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800/70 transition-colors"
+              title="Configure NASA GIBS satellite overlay"
+              aria-label="Toggle satellite layer controls"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {controlsExpanded && (
+            <div className="px-2.5 pb-2.5 pt-1.5 border-t border-slate-800/80 space-y-2">
+              <div>
+                <label className="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">
+                  NASA GIBS Layer
+                </label>
+                <select
+                  value={selectedLayerId}
+                  onChange={(e) => setSelectedLayerId(e.target.value)}
+                  className="w-full bg-navy-950 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-100 outline-none focus:border-cyan-500"
+                  aria-label="Select NASA GIBS satellite layer"
+                >
+                  {GIBS_LAYERS.map((layer) => (
+                    <option key={layer.id} value={layer.id}>
+                      {layer.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">
+                    UTC Date
+                  </label>
+                  <input
+                    type="date"
+                    value={selectedDate}
+                    min={activeGibsLayer?.startDate || '2000-02-24'}
+                    max={todayUtc}
+                    onChange={(e) => {
+                      setHasCustomDate(true);
+                      setSelectedDate(e.target.value);
+                    }}
+                    className="w-full bg-navy-950 border border-slate-700 rounded px-2 py-1 text-[11px] font-mono text-slate-100 outline-none focus:border-cyan-500"
+                    aria-label="Select satellite imagery UTC date"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">
+                    Opacity ({Math.round(opacity * 100)}%)
+                  </label>
+                  <input
+                    type="range"
+                    min={10}
+                    max={100}
+                    step={5}
+                    value={Math.round(opacity * 100)}
+                    onChange={(e) => setOpacity(Number(e.target.value) / 100)}
+                    className="w-full accent-cyan-400 cursor-pointer mt-1"
+                    aria-label="Satellite overlay opacity"
+                  />
+                </div>
+              </div>
+
+              {satelliteEnabled && tileLoading && gibsValidation.valid && (
+                <div className="flex items-center gap-1.5 text-[11px] text-cyan-300 bg-cyan-950/50 border border-cyan-800/50 rounded px-2 py-1">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  <span>Loading NASA GIBS tiles...</span>
+                </div>
+              )}
+
+              {satelliteEnabled && !gibsValidation.valid && (
+                <div className="flex items-start gap-1.5 text-[11px] text-amber-300 bg-amber-950/60 border border-amber-700/60 rounded px-2 py-1.5">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                  <span>{gibsValidation.error}</span>
+                </div>
+              )}
+
+              {satelliteEnabled && gibsValidation.valid && tileError && (
+                <div className="flex items-start gap-1.5 text-[11px] text-rose-300 bg-rose-950/60 border border-rose-700/60 rounded px-2 py-1.5">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                  <span>{tileError}</span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* Map Legend Overlay */}
       <div className="absolute top-3 right-3 z-[400] bg-navy-900/90 backdrop-blur-md border border-slate-800 p-2.5 rounded-lg shadow-lg text-[11px] text-slate-300">
         <div className="font-semibold text-slate-200 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
@@ -141,7 +308,33 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
         className="w-full h-full"
       >
         <RecenterMap center={defaultCenter} zoom={selectedCyclone ? 5 : 4} />
-        <TileLayer url={tileUrl} attribution={tileAttribution} maxZoom={18} />
+        <TileLayer url={tileUrl} attribution={tileAttribution} maxZoom={18} zIndex={1} />
+        {satelliteEnabled && activeGibsLayer && gibsTileUrl && (
+          <TileLayer
+            key={`${activeGibsLayer.id}-${selectedDate}`}
+            url={gibsTileUrl}
+            attribution={activeGibsLayer.attribution}
+            opacity={opacity}
+            maxNativeZoom={activeGibsLayer.maxNativeZoom}
+            maxZoom={18}
+            zIndex={200}
+            eventHandlers={{
+              loading: () => {
+                setTileError(null);
+                setTileLoading(true);
+              },
+              load: () => {
+                setTileLoading(false);
+              },
+              tileerror: () => {
+                setTileLoading(false);
+                setTileError(
+                  `Some NASA GIBS tiles failed to load for ${selectedDate}. Cyclone tracks remain active.`
+                );
+              },
+            }}
+          />
+        )}
 
         {/* Historical Observed Line */}
         {showHistoricalTrack && historicalCoords.length > 1 && (
@@ -252,9 +445,12 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
         ))}
 
         {/* Active Cyclone Center Markers */}
-        {cyclones.map((cyclone) => {
+        {cyclones
+          .filter((cyclone) => cyclone.current?.lat != null && cyclone.current?.lon != null)
+          .map((cyclone) => {
           const isSelected = selectedCyclone?.id === cyclone.id;
-          const badgeStyle = getCategoryBadgeStyle(cyclone.current.category);
+          const current = cyclone.current;
+          const badgeStyle = getCategoryBadgeStyle(current.category);
 
           return (
             <Marker

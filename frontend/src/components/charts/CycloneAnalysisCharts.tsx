@@ -4,8 +4,6 @@ import {
   Area, 
   LineChart, 
   Line, 
-  BarChart, 
-  Bar, 
   XAxis, 
   YAxis, 
   CartesianGrid, 
@@ -16,7 +14,7 @@ import {
 import { Cyclone } from '../../types/cyclone';
 import { PredictionRun } from '../../types/prediction';
 import { Card, CardHeader, CardContent } from '../ui/Card';
-import { LineChart as ChartIcon, Wind, Gauge } from 'lucide-react';
+import { Wind, Gauge } from 'lucide-react';
 import { formatIsoDate } from '../../utils/formatters';
 
 interface CycloneAnalysisChartsProps {
@@ -65,15 +63,19 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
       predictedPressure: null,
       type: 'Observed',
     })),
-    // Current observation as junction point
-    {
-      epoch: 'Current Fix',
-      observedWind: cyclone.current.windSpeedKnots,
-      predictedWind: cyclone.current.windSpeedKnots,
-      observedPressure: cyclone.current.centralPressureHpa,
-      predictedPressure: cyclone.current.centralPressureHpa,
-      type: 'Junction',
-    },
+    // Current observation as junction point (when available)
+    ...(cyclone.current
+      ? [
+          {
+            epoch: 'Current Fix',
+            observedWind: cyclone.current.windSpeedKnots ?? null,
+            predictedWind: cyclone.current.windSpeedKnots ?? null,
+            observedPressure: cyclone.current.centralPressureHpa ?? null,
+            predictedPressure: cyclone.current.centralPressureHpa ?? null,
+            type: 'Junction',
+          },
+        ]
+      : []),
     // Future predictions
     ...(prediction?.points || []).map((p) => ({
       epoch: `+${p.leadTimeHours}h (${formatIsoDate(p.validTime)})`,

@@ -5,13 +5,8 @@ import { Button } from '../components/ui/Button';
 import { 
   Settings, 
   Wind, 
-  Gauge, 
-  Map, 
-  RefreshCw, 
   Server, 
-  Check, 
-  ShieldCheck,
-  AlertTriangle
+  Check
 } from 'lucide-react';
 import { apiConfig } from '../services/api';
 
@@ -25,7 +20,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   setWindUnit,
 }) => {
   const [pressureUnit, setPressureUnit] = useState<'hpa' | 'mb'>('hpa');
-  const [refreshInterval, setRefreshInterval] = useState('60');
   const [mockMode, setMockMode] = useState(apiConfig.useMock);
   const [apiUrl, setApiUrl] = useState(apiConfig.baseUrl);
   const [savedNotice, setSavedNotice] = useState(false);

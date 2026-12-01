@@ -1,37 +1,28 @@
 import React, { useState, useEffect } from 'react';
 import { cycloneService } from '../services/cycloneService';
 import { HistoricalCycloneArchiveRecord } from '../mocks/mockData';
-import { Card, CardHeader, CardContent } from '../components/ui/Card';
-import { Badge } from '../components/ui/Badge';
+import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { 
   History, 
   Search, 
   Download, 
-  Filter, 
-  Calendar, 
-  Wind, 
-  Gauge, 
-  AlertOctagon 
+  Filter
 } from 'lucide-react';
 import { formatWindSpeed, formatPressure, getCategoryBadgeStyle } from '../utils/formatters';
 
 export const HistoricalDataPage: React.FC = () => {
   const [records, setRecords] = useState<HistoricalCycloneArchiveRecord[]>([]);
-  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBasin, setSelectedBasin] = useState('ALL');
 
   useEffect(() => {
     async function loadData() {
-      setLoading(true);
       try {
         const data = await cycloneService.getHistoricalArchive();
         setRecords(data);
       } catch (err) {
         console.error('Failed to load historical data', err);
-      } finally {
-        setLoading(false);
       }
     }
     loadData();

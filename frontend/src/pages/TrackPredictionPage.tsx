@@ -4,19 +4,12 @@ import { PredictionRun, ForecastPoint } from '../types/prediction';
 import { CycloneMap } from '../components/maps/CycloneMap';
 import { Card, CardHeader, CardContent } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
-import { Button } from '../components/ui/Button';
 import { 
   Compass, 
-  Layers, 
   Eye, 
-  EyeOff, 
-  Clock, 
-  MapPin, 
-  Wind, 
-  Gauge, 
-  AlertCircle 
+  EyeOff
 } from 'lucide-react';
-import { formatCoordinates, formatWindSpeed, formatPressure, formatIsoDate, getCategoryBadgeStyle } from '../utils/formatters';
+import { formatCoordinates, formatWindSpeed, formatPressure, formatIsoDate } from '../utils/formatters';
 
 interface TrackPredictionPageProps {
   cyclones: Cyclone[];
@@ -24,6 +17,7 @@ interface TrackPredictionPageProps {
   onSelectCyclone: (c: Cyclone) => void;
   prediction: PredictionRun | null;
   windUnit: 'kt' | 'kmh' | 'mph';
+  onPredictionGenerated?: () => Promise<void> | void;
 }
 
 export const TrackPredictionPage: React.FC<TrackPredictionPageProps> = ({

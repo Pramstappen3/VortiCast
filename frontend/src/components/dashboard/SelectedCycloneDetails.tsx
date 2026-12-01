@@ -9,7 +9,6 @@ import {
   MapPin, 
   Clock, 
   ShieldAlert, 
-  Layers, 
   AlertCircle 
 } from 'lucide-react';
 import { 
@@ -40,7 +39,20 @@ export const SelectedCycloneDetails: React.FC<SelectedCycloneDetailsProps> = ({
     );
   }
 
-  const badgeStyle = getCategoryBadgeStyle(cyclone.current.category);
+  if (!cyclone.current) {
+    return (
+      <Card className="h-full flex items-center justify-center p-8 text-center text-slate-400">
+        <div>
+          <AlertCircle className="h-8 w-8 mx-auto text-amber-400 mb-2" />
+          <p className="text-sm font-medium text-slate-200">{cyclone.name}</p>
+          <p className="text-xs text-slate-500 mt-1">No observation data available</p>
+        </div>
+      </Card>
+    );
+  }
+
+  const current = cyclone.current;
+  const badgeStyle = getCategoryBadgeStyle(current.category);
 
   return (
     <Card className="h-full flex flex-col">

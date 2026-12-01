@@ -1,14 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Menu, 
-  Search, 
   Radio, 
-  User, 
   Bell, 
-  ChevronDown,
-  RefreshCw,
-  ShieldCheck,
-  CheckCircle2
+  RefreshCw
 } from 'lucide-react';
 import { Cyclone } from '../../types/cyclone';
 import { apiConfig } from '../../services/api';
@@ -71,11 +66,17 @@ export const TopNav: React.FC<TopNavProps> = ({
               className="bg-transparent text-sm font-semibold text-cyan-300 outline-none cursor-pointer pr-1"
               aria-label="Select target cyclone"
             >
-              {cyclones.map((c) => (
-                <option key={c.id} value={c.id} className="bg-navy-900 text-slate-100">
-                  {c.name} ({c.code}) — {c.current.windSpeedKnots}kt
-                </option>
-              ))}
+              {cyclones.map((c) => {
+                const windLabel =
+                  c.current?.windSpeedKnots != null
+                    ? `${c.current.windSpeedKnots}kt`
+                    : 'Wind data unavailable';
+                return (
+                  <option key={c.id} value={c.id} className="bg-navy-900 text-slate-100">
+                    {c.name} ({c.code || c.id}) — {windLabel}
+                  </option>
+                );
+              })}
             </select>
           </div>
         </div>
