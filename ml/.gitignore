@@ -54,6 +54,7 @@ htmlcov/
 Thumbs.db
 *.tmp
 *.temp
+*.log
 
 # Large Datasets & data files (preserve directory placeholders)
 data/raw/*
@@ -90,4 +91,14 @@ saved_models/*
 *.pickle
 *.onnx
 *.bin
+
+# Satellite image binaries (keep manifests/CSVs/JSONs tracked)
+datasets/raw/satellite/
+datasets/processed/satellite/train/
+datasets/processed/satellite/validation/
+datasets/processed/satellite/test/
+
+# EfficientNetB0 checkpoints & evaluation outputs
+saved_models/efficientnet_b0/
+evaluation_reports/efficientnet_b0/
 

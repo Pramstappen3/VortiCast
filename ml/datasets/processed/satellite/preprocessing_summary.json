@@ -1,0 +1,86 @@
+{
+  "raw_image_count": 1200,
+  "processed_image_count": 1192,
+  "excluded_image_count": 8,
+  "excluded_reasons": {
+    "AMBIGUOUS_CONFLICTING_LABEL": 8
+  },
+  "identity_confidence_counts": {
+    "HIGH": 1193,
+    "MEDIUM": 7
+  },
+  "unresolved_identity_count": 0,
+  "unresolved_identity_files": [],
+  "ambiguous_cross_class_duplicates": [
+    {
+      "sha256": "83c6eb55d58e598bb27ad65d02f5432799f416d09a2e43e73821c9b07d556359",
+      "classes": [
+        "T4",
+        "T5"
+      ],
+      "files": [
+        "ml/datasets/raw/satellite/T4/Nigel_Jan_19_1985_0310Z.png",
+        "ml/datasets/raw/satellite/T5/Nigel_Jan_19_1985_0310Z.png"
+      ]
+    },
+    {
+      "sha256": "16646b21987b0645933e76ce4d4fff34502a1a45dc193d4f1d805960d337fd07",
+      "classes": [
+        "T4",
+        "T5"
+      ],
+      "files": [
+        "ml/datasets/raw/satellite/T4/Tanya_Mar_29_1985_0423Z.png",
+        "ml/datasets/raw/satellite/T5/Tanya_Mar_29_1985_0423Z.png"
+      ]
+    },
+    {
+      "sha256": "95a572fc88450e6f9ffd00f9197ea3a7b3d154304ba56111d6553c592f8afd4b",
+      "classes": [
+        "T5",
+        "T6"
+      ],
+      "files": [
+        "ml/datasets/raw/satellite/T5/Billy-Lila_May_10_1986_0911Z.png",
+        "ml/datasets/raw/satellite/T6/Billy-Lila_May_10_1986_0911Z.png"
+      ]
+    },
+    {
+      "sha256": "786811f30ffcdbbfd33b0004e34583ed4b58267c78d7942a5f33989431472ed3",
+      "classes": [
+        "T5",
+        "T6"
+      ],
+      "files": [
+        "ml/datasets/raw/satellite/T5/Jaminy_Feb_16_1984_1028Z.png",
+        "ml/datasets/raw/satellite/T6/Jaminy_Feb_16_1984_1028Z.png"
+      ]
+    }
+  ],
+  "split_image_counts": {
+    "validation": 173,
+    "test": 177,
+    "train": 842
+  },
+  "split_storm_counts": {
+    "train": 786,
+    "validation": 165,
+    "test": 169
+  },
+  "train_class_weights": {
+    "T1.5": 4.21,
+    "T2": 0.9929,
+    "T3": 1.1826,
+    "T4": 0.4762,
+    "T5": 0.5316,
+    "T6": 0.9568,
+    "T7": 1.253,
+    "T8": 11.6944
+  },
+  "target_size": [
+    224,
+    224
+  ],
+  "max_image_pixels_limit": 200000000,
+  "random_seed": 42
+}
