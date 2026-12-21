@@ -10,6 +10,9 @@ import { HistoricalDataPage } from './pages/HistoricalDataPage';
 import { ModelPerformancePage } from './pages/ModelPerformancePage';
 import { PredictionUpdatesPage } from './pages/PredictionUpdatesPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { LoginPage } from './pages/LoginPage';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { authService, AuthUser } from './services/authService';
 import { Cyclone, CycloneSummaryStats } from './types/cyclone';
 import { PredictionRun, PredictionUpdateDelta } from './types/prediction';
 import { cycloneService } from './services/cycloneService';
@@ -31,6 +34,13 @@ export const App: React.FC = () => {
 
   // User preferences
   const [windUnit, setWindUnit] = useState<'kt' | 'kmh' | 'mph'>('kt');
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+
+  useEffect(() => {
+    if (authService.getToken()) {
+      authService.me().then(setAuthUser).catch(() => setAuthUser(null));
+    }
+  }, []);
 
   const loadData = async (isManualRefresh = false) => {
     if (isManualRefresh) {
@@ -217,6 +227,30 @@ export const App: React.FC = () => {
                 windUnit={windUnit}
                 setWindUnit={setWindUnit}
               />
+            }
+          />
+          <Route
+            path="/login"
+            element={
+              authUser ? (
+                <Navigate to={authUser.role === 'ADMIN' ? '/admin' : '/'} replace />
+              ) : (
+                <LoginPage onAuthenticated={(u) => setAuthUser(u)} />
+              )
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              authUser?.role === 'ADMIN' ? (
+                <AdminDashboardPage
+                  cyclones={cyclones}
+                  onRefresh={() => loadData(true)}
+                  onLogout={() => setAuthUser(null)}
+                />
+              ) : (
+                <Navigate to="/login" replace />
+              )
             }
           />
           {/* Wildcard catch-all */}

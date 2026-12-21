@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api.endpoints import environmental_features, health, predictions
+from app.api.endpoints import environmental_features, health, predictions, satellite
 from app.core.config import settings
 
 logger = logging.getLogger("vorticast.ml")
@@ -38,6 +38,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router, prefix=settings.API_PREFIX)
     app.include_router(predictions.router, prefix=settings.API_PREFIX)
     app.include_router(environmental_features.router, prefix=settings.API_PREFIX)
+    app.include_router(satellite.router, prefix=settings.API_PREFIX)
 
     return app
 

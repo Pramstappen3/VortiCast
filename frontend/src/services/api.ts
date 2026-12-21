@@ -13,9 +13,13 @@ export interface ApiClientConfig {
 const getEnvConfig = (): ApiClientConfig => {
   const envBaseUrl = import.meta.env.VITE_API_BASE_URL;
   const envUseMock = import.meta.env.VITE_USE_MOCK_DATA;
+  const defaultBaseUrl =
+    typeof window !== 'undefined' && window.location?.hostname
+      ? `${window.location.protocol}//${window.location.hostname}:8000/api/v1`
+      : 'http://localhost:8000/api/v1';
 
   return {
-    baseUrl: envBaseUrl || 'http://localhost:8000/api/v1',
+    baseUrl: envBaseUrl || defaultBaseUrl,
     useMock: envUseMock === 'true',
     timeoutMs: 8000,
   };

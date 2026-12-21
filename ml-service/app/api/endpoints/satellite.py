@@ -1,0 +1,65 @@
+"""Satellite image classification endpoint for the standalone ML service."""
+
+import base64
+
+from fastapi import APIRouter, HTTPException, status
+from pydantic import BaseModel, Field
+
+from app.services.satellite_classifier import (
+    SatelliteModelUnavailableError,
+    get_satellite_classifier,
+)
+
+router = APIRouter()
+
+
+class SatelliteClassifyRequest(BaseModel):
+    image_base64: str = Field(..., min_length=1)
+    filename: str = Field(default="upload.png")
+
+
+class SatelliteClassifyResponse(BaseModel):
+    predicted_t_number: str
+    confidence_score: float
+    model_name: str
+    model_version: str
+
+
+@router.post(
+    "/satellite/classify",
+    response_model=SatelliteClassifyResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Classify Cyclone Satellite Image Intensity",
+    tags=["Satellite"],
+)
+def classify_satellite_image(request: SatelliteClassifyRequest) -> SatelliteClassifyResponse:
+    try:
+        raw = base64.b64decode(request.image_base64, validate=True)
+        is_png = raw.startswith(b"\x89PNG\r\n\x1a\n")
+        is_jpeg = raw.startswith(b"\xff\xd8\xff")
+        if not (is_png or is_jpeg):
+            raise ValueError("Unsupported image signature")
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"error": "INVALID_IMAGE", "message": "Invalid base64 PNG/JPEG image."},
+        ) from exc
+
+    try:
+        t_number, confidence, model_name, model_version = get_satellite_classifier().predict(raw)
+        return SatelliteClassifyResponse(
+            predicted_t_number=t_number,
+            confidence_score=confidence,
+            model_name=model_name,
+            model_version=model_version,
+        )
+    except SatelliteModelUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"error": "SATELLITE_MODEL_NOT_TRAINED", "message": str(exc)},
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"error": "INVALID_IMAGE", "message": str(exc)},
+        ) from exc

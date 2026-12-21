@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: vorticast-backend
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 25MB
 
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:vorticast}

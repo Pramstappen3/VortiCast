@@ -9,6 +9,11 @@ import com.vorticast.repository.DataIngestionRunRepository;
 import com.vorticast.repository.ObservationRepository;
 import com.vorticast.repository.PredictionExplanationRepository;
 import com.vorticast.repository.PredictionRepository;
+import com.vorticast.repository.SatelliteAnalysisRecordRepository;
+import com.vorticast.repository.SatelliteImageRepository;
+import com.vorticast.repository.StormEnvironmentalFeatureRepository;
+import com.vorticast.repository.StormEnvironmentalFeatureRunRepository;
+import com.vorticast.repository.StormEnvironmentalLinkRepository;
 import com.vorticast.repository.StormRepository;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,9 +35,19 @@ class StormFilterTests {
     @Autowired private PredictionRepository predictionRepository;
     @Autowired private PredictionExplanationRepository explanationRepository;
     @Autowired private DataIngestionRunRepository ingestionRunRepository;
+    @Autowired private StormEnvironmentalFeatureRepository featureRepository;
+    @Autowired private StormEnvironmentalFeatureRunRepository featureRunRepository;
+    @Autowired private StormEnvironmentalLinkRepository linkRepository;
+    @Autowired private SatelliteAnalysisRecordRepository satelliteAnalysisRecordRepository;
+    @Autowired private SatelliteImageRepository satelliteImageRepository;
 
     @BeforeEach
     void setup() {
+        satelliteAnalysisRecordRepository.deleteAll();
+        satelliteImageRepository.deleteAll();
+        featureRepository.deleteAll();
+        featureRunRepository.deleteAll();
+        linkRepository.deleteAll();
         explanationRepository.deleteAll();
         predictionRepository.deleteAll();
         observationRepository.deleteAll();

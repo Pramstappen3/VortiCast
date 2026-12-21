@@ -78,15 +78,15 @@ public class StormController {
         }
         boolean hasFilters = cleanBasin != null || cleanSearch != null || (yearStart != null && yearEnd != null);
         Page<Storm> stormPage;
+        PageRequest sortedPageable = PageRequest.of(
+            pageable.getPageNumber(),
+            pageable.getPageSize(),
+            Sort.by(Sort.Order.desc("id"))
+        );
         if (!hasFilters) {
-            stormPage = stormRepository.findAll(pageable);
+            stormPage = stormRepository.findAll(sortedPageable);
         } else {
             Specification<Storm> spec = buildStormSpecification(cleanBasin, cleanSearch, yearStart, yearEnd);
-            PageRequest sortedPageable = PageRequest.of(
-                pageable.getPageNumber(),
-                pageable.getPageSize(),
-                Sort.by(Sort.Order.desc("startTime"), Sort.Order.desc("id"))
-            );
             stormPage = stormRepository.findAll(spec, sortedPageable);
         }
 
