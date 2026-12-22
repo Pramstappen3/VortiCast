@@ -6,7 +6,8 @@ export function formatCoordinates(lat: number, lon: number): string {
   return `${latStr}, ${lonStr}`;
 }
 
-export function formatWindSpeed(knots: number, unit: 'kt' | 'kmh' | 'mph' = 'kt'): string {
+export function formatWindSpeed(knots: number | null | undefined, unit: 'kt' | 'kmh' | 'mph' = 'kt'): string {
+  if (knots === undefined || knots === null) return 'N/A';
   if (unit === 'kmh') {
     return `${Math.round(knots * 1.852)} km/h`;
   }
@@ -16,13 +17,36 @@ export function formatWindSpeed(knots: number, unit: 'kt' | 'kmh' | 'mph' = 'kt'
   return `${knots} kt`;
 }
 
+export function formatTrackError(km?: number): string {
+  return km === undefined ? 'N/A' : `\u00b1${Math.round(km)} km`;
+}
+
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+/** Compass direction of travel between two positions, or null when the storm did not move. */
+export function compassDirection(
+  from: { latitude: number; longitude: number },
+  to: { latitude: number; longitude: number }
+): string | null {
+  const rad = Math.PI / 180;
+  const dLon = (to.longitude - from.longitude) * rad;
+  if (dLon === 0 && to.latitude === from.latitude) return null;
+  const y = Math.sin(dLon) * Math.cos(to.latitude * rad);
+  const x =
+    Math.cos(from.latitude * rad) * Math.sin(to.latitude * rad) -
+    Math.sin(from.latitude * rad) * Math.cos(to.latitude * rad) * Math.cos(dLon);
+  const bearing = (Math.atan2(y, x) / rad + 360) % 360;
+  return COMPASS[Math.round(bearing / 45) % 8];
+}
+
 export function formatPressure(hpa?: number): string {
   if (hpa === undefined || hpa === null) return 'N/A';
   return `${hpa} hPa`;
 }
 
 export function classifyWindCategory(windKnots: number | null | undefined): CycloneCategory {
-  const kts = windKnots ?? 0;
+  if (windKnots === null || windKnots === undefined) return 'Unclassified';
+  const kts = windKnots;
   if (kts >= 137) return 'Category 5';
   if (kts >= 113) return 'Category 4';
   if (kts >= 96) return 'Category 3';

@@ -93,7 +93,7 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
       <Card>
         <CardHeader
           title="Wind Speed Trajectory (Observed vs Predicted)"
-          subtitle="Sustained wind in knots (1-minute mean)"
+          subtitle="Sustained wind in knots"
           icon={<Wind className="h-5 w-5 text-rose-400" />}
         />
         <CardContent>
@@ -118,6 +118,7 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
                 <Area 
                   type="monotone" 
                   dataKey="observedWind" 
+                  connectNulls
                   name="Observed History" 
                   stroke="#F59E0B" 
                   strokeWidth={2}
@@ -128,6 +129,7 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
                 <Area 
                   type="monotone" 
                   dataKey="predictedWind" 
+                  connectNulls
                   name="AI Forecast" 
                   stroke="#22D3EE" 
                   strokeWidth={2}
@@ -146,7 +148,7 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
       <Card>
         <CardHeader
           title="Minimum Central Pressure (hPa)"
-          subtitle="Observed deepening vs forecast filling rate"
+          subtitle="Observed only; the models do not forecast pressure"
           icon={<Gauge className="h-5 w-5 text-cyan-400" />}
         />
         <CardContent>
@@ -161,22 +163,26 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
                 <Line 
                   type="monotone" 
                   dataKey="observedPressure" 
+                  connectNulls
                   name="Observed Pressure" 
                   stroke="#FBBF24" 
                   strokeWidth={2}
                   dot={{ r: 3, fill: '#0B1220' }}
                   unit="hPa"
                 />
-                <Line 
-                  type="monotone" 
-                  dataKey="predictedPressure" 
-                  name="Forecast Pressure" 
-                  stroke="#38BDF8" 
-                  strokeWidth={2}
-                  strokeDasharray="5 5"
-                  dot={{ r: 3, fill: '#0B1220' }}
-                  unit="hPa"
-                />
+                {prediction?.points.some((p) => p.centralPressureHpa !== undefined) && (
+                  <Line 
+                    type="monotone" 
+                    dataKey="predictedPressure" 
+                    connectNulls
+                    name="Forecast Pressure" 
+                    stroke="#38BDF8" 
+                    strokeWidth={2}
+                    strokeDasharray="5 5"
+                    dot={{ r: 3, fill: '#0B1220' }}
+                    unit="hPa"
+                  />
+                )}
               </LineChart>
             </ResponsiveContainer>
           </div>

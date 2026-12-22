@@ -89,6 +89,9 @@ export interface JavaPredictionComparisonResponse {
   limitations: string[];
 }
 
+/** Average 24-hour track error on 124 held-out storms, by track model version (see README). */
+const HELD_OUT_TRACK_ERROR_KM: Record<string, number> = { '1.0.0': 354, '2.0.0': 181 };
+
 export const predictionService = {
   async generatePrediction(stormId: number, forecastHorizonHours = 24): Promise<JavaPredictionResponse> {
     return apiPost<{ storm_id: number; forecast_horizon_hours: number }, JavaPredictionResponse>(
@@ -127,7 +130,6 @@ export const predictionService = {
       modelName: `${trackLabel} | ${intensityLabel}`,
       modelShortCode: latest.model_version ? `v${latest.model_version}` : 'ML',
       issueTime: latest.issued_at_utc,
-      ensembleSpreadKm: 0,
       intelligence: latest.intelligence
         ? {
             reliabilityTier: latest.intelligence.reliability_tier,
@@ -167,7 +169,7 @@ export const predictionService = {
           lon: latest.predicted_longitude,
           windSpeedKnots: windKts,
           centralPressureHpa: undefined,
-          uncertaintyRadiusKm: 0,
+          uncertaintyRadiusKm: HELD_OUT_TRACK_ERROR_KM[latest.model_version],
           intensityCategory: category,
           category,
           type: 'PREDICTED',
@@ -201,14 +203,12 @@ export const predictionService = {
           lat: previous.predicted_latitude,
           lon: previous.predicted_longitude,
           windSpeedKnots: previous.predicted_wind_speed_kts,
-          centralPressureHpa: 0,
           timestamp: previous.issued_at_utc,
         },
         updatedPrediction: {
           lat: latest.predicted_latitude,
           lon: latest.predicted_longitude,
           windSpeedKnots: latest.predicted_wind_speed_kts,
-          centralPressureHpa: 0,
           timestamp: latest.issued_at_utc,
         },
         trackShiftKm: cmp.track_shift_km ?? 0,

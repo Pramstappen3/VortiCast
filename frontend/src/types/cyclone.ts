@@ -7,6 +7,7 @@ export type CycloneBasin =
   | 'South Indian Ocean (SIO)';
 
 export type CycloneCategory = 
+  | 'Unclassified'
   | 'Tropical Depression'
   | 'Tropical Storm'
   | 'Severe Cyclonic Storm'
@@ -25,9 +26,8 @@ export interface CycloneObservation {
   timestamp: string;
   lat: number;
   lon: number;
-  windSpeedKnots: number;
-  windSpeedKmh: number;
-  centralPressureHpa: number;
+  windSpeedKnots: number | null; // latest reading, null when never recorded
+  centralPressureHpa?: number;
   movementDirection: string; // e.g. 'NNW'
   movementSpeedKmh: number;
   status: CycloneStatus;
@@ -39,7 +39,7 @@ export interface TrackPoint {
   lat: number;
   lon: number;
   timestamp: string;
-  windSpeedKnots: number;
+  windSpeedKnots: number | null;
   centralPressureHpa?: number;
   category: CycloneCategory;
   type: 'OBSERVED' | 'PREDICTED';
@@ -58,7 +58,7 @@ export interface Cyclone {
   forecastConfidenceScore?: number; // 0 - 100%
   satelliteImageUrl?: string;
   alertLevel: 'ADVISORY' | 'WATCH' | 'WARNING' | 'EMERGENCY';
-  landfallThreat: boolean;
+  landfallThreat?: boolean; // undefined when not assessed
   affectedRegions: string[];
 }
 

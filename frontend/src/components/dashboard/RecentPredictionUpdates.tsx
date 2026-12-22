@@ -78,10 +78,12 @@ export const RecentPredictionUpdates: React.FC<RecentPredictionUpdatesProps> = (
                           <span className="text-slate-400 font-sans">Max Wind:</span>
                           <span>{formatWindSpeed(update.previousPrediction.windSpeedKnots)}</span>
                         </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-400 font-sans">Pressure:</span>
-                          <span>{update.previousPrediction.centralPressureHpa} hPa</span>
-                        </div>
+                        {update.previousPrediction.centralPressureHpa !== undefined && (
+                          <div className="flex justify-between">
+                            <span className="text-slate-400 font-sans">Pressure:</span>
+                            <span>{update.previousPrediction.centralPressureHpa} hPa</span>
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -112,10 +114,12 @@ export const RecentPredictionUpdates: React.FC<RecentPredictionUpdatesProps> = (
                             {formatWindSpeed(update.updatedPrediction.windSpeedKnots)}
                           </span>
                         </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-400 font-sans">Pressure:</span>
-                          <span>{update.updatedPrediction.centralPressureHpa} hPa</span>
-                        </div>
+                        {update.updatedPrediction.centralPressureHpa !== undefined && (
+                          <div className="flex justify-between">
+                            <span className="text-slate-400 font-sans">Pressure:</span>
+                            <span>{update.updatedPrediction.centralPressureHpa} hPa</span>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

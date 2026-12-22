@@ -14,6 +14,7 @@ import {
   formatCoordinates, 
   formatWindSpeed, 
   formatPressure, 
+  formatTrackError,
   formatIsoDate,
   getCategoryBadgeStyle 
 } from '../../utils/formatters';
@@ -57,11 +58,9 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
         icon={<Compass className="h-5 w-5 text-cyan-400" />}
         action={
           <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-400 hidden sm:inline">Ensemble Spread:</span>
+            <span className="text-xs text-slate-400 hidden sm:inline">Average track error:</span>
             <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-cyan-950/80 text-cyan-300 border border-cyan-800">
-              {typeof prediction.ensembleSpreadKm === 'number'
-                ? `±${prediction.ensembleSpreadKm.toFixed(1)} km`
-                : 'N/A'}
+              {formatTrackError(prediction.points[0].uncertaintyRadiusKm)}
             </span>
           </div>
         }
@@ -77,7 +76,7 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
             </div>
             <div className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>
-              <span className="text-slate-300">Predicted AI Horizon (+12h to +120h)</span>
+              <span className="text-slate-300">AI Forecast (+{prediction.points.map((p) => p.leadTimeHours).join('h, +')}h)</span>
             </div>
           </div>
           <div className="text-[11px] font-mono text-cyan-400 font-semibold hidden md:flex items-center gap-2">
@@ -154,7 +153,7 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
                 <th className="py-2.5 px-3">Intensity Category</th>
                 <th className="py-2.5 px-3">Wind Speed</th>
                 <th className="py-2.5 px-3">Est. Pressure</th>
-                <th className="py-2.5 px-3 text-right">Uncertainty Cone</th>
+                <th className="py-2.5 px-3 text-right">Average Error</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/70 font-mono">
@@ -171,14 +170,14 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
                   </td>
                   <td className="py-2.5 px-3 font-bold text-amber-300">{formatWindSpeed(cyclone.current.windSpeedKnots, windUnit)}</td>
                   <td className="py-2.5 px-3 text-slate-300">{formatPressure(cyclone.current.centralPressureHpa)}</td>
-                  <td className="py-2.5 px-3 text-right text-slate-500">±0 km</td>
+                  <td className="py-2.5 px-3 text-right text-slate-500">Observed</td>
                 </tr>
               )}
 
               {/* Predicted forecast steps */}
               {prediction.points.map((pt) => {
                 const badgeStyle = getCategoryBadgeStyle(pt.intensityCategory);
-                const windDiff = cyclone.current
+                const windDiff = cyclone.current?.windSpeedKnots != null
                   ? pt.windSpeedKnots - cyclone.current.windSpeedKnots
                   : 0;
 
@@ -195,18 +194,18 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
                     <td className="py-2.5 px-3 font-bold text-slate-100 flex items-center gap-1.5">
                       <span>{formatWindSpeed(pt.windSpeedKnots, windUnit)}</span>
                       {windDiff > 0 ? (
-                        <span title={`Intensifying (+${windDiff} kt)`}>
+                        <span title={`Intensifying (+${windDiff.toFixed(1)} kt)`}>
                           <TrendingUp className="h-3 w-3 text-rose-400" />
                         </span>
                       ) : windDiff < 0 ? (
-                        <span title={`Weakening (${windDiff} kt)`}>
+                        <span title={`Weakening (${windDiff.toFixed(1)} kt)`}>
                           <TrendingDown className="h-3 w-3 text-emerald-400" />
                         </span>
                       ) : null}
                     </td>
                     <td className="py-2.5 px-3 text-slate-300">{formatPressure(pt.centralPressureHpa)}</td>
                     <td className="py-2.5 px-3 text-right text-cyan-400 font-semibold">
-                      ±{pt.uncertaintyRadiusKm} km
+                      {formatTrackError(pt.uncertaintyRadiusKm)}
                     </td>
                   </tr>
                 );

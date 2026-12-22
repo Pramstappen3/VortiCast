@@ -43,7 +43,7 @@ export const LiveCyclonesPage: React.FC<LiveCyclonesPageProps> = ({
       .sort((a, b) => {
         let comp = 0;
         if (sortField === 'wind') {
-          comp = a.current.windSpeedKnots - b.current.windSpeedKnots;
+          comp = (a.current.windSpeedKnots ?? -1) - (b.current.windSpeedKnots ?? -1);
         } else if (sortField === 'pressure') {
           comp = (a.current.centralPressureHpa || 9999) - (b.current.centralPressureHpa || 9999);
         } else {
@@ -71,16 +71,16 @@ export const LiveCyclonesPage: React.FC<LiveCyclonesPageProps> = ({
         <div>
           <h1 className="text-xl font-bold text-slate-100 tracking-tight flex items-center gap-2">
             <Wind className="h-5 w-5 text-cyan-400" />
-            <span>Active Global Cyclones Directory</span>
+            <span>Cyclones</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Real-time advisory registry verified across JTWC, NHC, IMD, and JMA warning regions.
+            The most recently added storms, from IBTrACS and manual entries. Most are no longer active.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <Badge variant="cyan" size="md">
-            {filteredCyclones.length} Systems Active
+            {filteredCyclones.length} Storms
           </Badge>
         </div>
       </div>
@@ -145,15 +145,14 @@ export const LiveCyclonesPage: React.FC<LiveCyclonesPageProps> = ({
                   </div>
                 </th>
                 <th className="py-3 px-4">Center Fix</th>
-                <th className="py-3 px-4">Landfall Alert</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800 font-mono">
               {filteredCyclones.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-500 font-sans">
-                    No active cyclones match your filter criteria.
+                  <td colSpan={7} className="py-8 text-center text-slate-500 font-sans">
+                    No cyclones match your filter criteria.
                   </td>
                 </tr>
               ) : (
@@ -190,16 +189,6 @@ export const LiveCyclonesPage: React.FC<LiveCyclonesPageProps> = ({
                       </td>
                       <td className="py-3.5 px-4 text-slate-300">
                         {formatCoordinates(cyclone.current.lat, cyclone.current.lon)}
-                      </td>
-                      <td className="py-3.5 px-4 font-sans">
-                        {cyclone.landfallThreat ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-rose-400 font-semibold">
-                            <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-ping"></span>
-                            Watch Active
-                          </span>
-                        ) : (
-                          <span className="text-[11px] text-slate-500">None</span>
-                        )}
                       </td>
                       <td className="py-3.5 px-4 text-right font-sans">
                         <Button

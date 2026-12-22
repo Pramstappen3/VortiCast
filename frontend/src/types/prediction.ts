@@ -3,7 +3,8 @@ import { CycloneCategory, TrackPoint } from './cyclone';
 export interface ForecastPoint extends TrackPoint {
   leadTimeHours: number;
   validTime: string;
-  uncertaintyRadiusKm: number;
+  windSpeedKnots: number;
+  uncertaintyRadiusKm?: number; // average held-out track error of the model
   intensityCategory: CycloneCategory;
 }
 
@@ -51,7 +52,7 @@ export interface PredictionRun {
   issueTime: string;
   confidenceScore?: number; // only for legacy mock mode
   points: ForecastPoint[];
-  ensembleSpreadKm: number;
+  ensembleSpreadKm?: number;
   intelligence?: PredictionIntelligence;
 }
 
@@ -79,14 +80,14 @@ export interface PredictionUpdateDelta {
     lat: number;
     lon: number;
     windSpeedKnots: number;
-    centralPressureHpa: number;
+    centralPressureHpa?: number;
     timestamp: string;
   };
   updatedPrediction: {
     lat: number;
     lon: number;
     windSpeedKnots: number;
-    centralPressureHpa: number;
+    centralPressureHpa?: number;
     timestamp: string;
   };
   trackShiftKm: number;
