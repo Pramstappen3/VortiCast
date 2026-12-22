@@ -16,7 +16,8 @@ public class GlobalExceptionHandler {
             status = HttpStatus.NOT_FOUND;
         } else if (exc instanceof DuplicateEvaluationException) {
             status = HttpStatus.CONFLICT;
-        } else if (exc instanceof InsufficientObservationsException || exc instanceof IncompatibleForecastComparisonException) {
+        } else if (exc instanceof InsufficientObservationsException || exc instanceof IncompatibleForecastComparisonException
+            || exc instanceof UnsupportedForecastHorizonException) {
             status = HttpStatus.BAD_REQUEST;
         } else if (exc instanceof MlServiceUnavailableException) {
             status = HttpStatus.SERVICE_UNAVAILABLE;

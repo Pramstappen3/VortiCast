@@ -113,6 +113,18 @@ class StormAndPredictionTests {
     }
 
     @Test
+    void generatePredictionRejectsUnsupportedHorizon() throws Exception {
+        for (int hours : new int[] {6, 72}) {
+            mockMvc.perform(post("/api/v1/predictions")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"storm_id\":" + storm.getId() + ",\"forecast_horizon_hours\":" + hours + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("UNSUPPORTED_FORECAST_HORIZON"))
+                .andExpect(jsonPath("$.details.supported_hours").value(24));
+        }
+    }
+
+    @Test
     void generatePredictionReturns503WhenMlServiceUnavailable() throws Exception {
         when(mlServiceClient.predict(any())).thenThrow(new MlServiceUnavailableException("Connection refused"));
 

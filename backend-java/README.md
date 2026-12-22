@@ -43,7 +43,7 @@ Tests use an in-memory H2 database, so PostgreSQL and the ML service do not need
 - `/api/v1/admin/**` requires an administrator session: sign in with `POST /api/v1/auth/login`, then send `Authorization: Bearer <token>`. There is no public registration.
 - `/api/v1/internal/**` requires the `X-Internal-Token` header.
 
-Uploaded satellite images are stored in `uploads/satellite/`, which is not in git.
+Uploaded satellite images are stored in `uploads/satellite/`, which is not in git. Docker Compose keeps them in the `satellite_uploads` volume.
 
 ## Health Endpoint
 - `GET http://localhost:8000/api/v1/health` — reports Java backend status, PostgreSQL connectivity, and Python ML service availability.

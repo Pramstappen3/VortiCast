@@ -170,6 +170,13 @@ def test_predict_rejects_insufficient_observations(client: TestClient):
     assert resp.status_code == 422
 
 
+@pytest.mark.parametrize("hours", [6, 72])
+def test_predict_rejects_unsupported_horizon(client: TestClient, hours: int):
+    resp = client.post("/ml/v1/predict", json={**VALID_PAYLOAD, "forecast_horizon_hours": hours})
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["loc"] == ["body", "forecast_horizon_hours"]
+
+
 def test_predict_rejects_invalid_coordinates(client: TestClient):
     invalid_payload = {
         "observations": [

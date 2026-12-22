@@ -14,7 +14,7 @@ cp .env.example .env
 
 ### Model Configuration
 - `MODEL_ARTIFACTS_DIR` defaults to `../ml/saved_models`. Model files are not in git, so copy that folder from a machine that has it.
-- `VORTICAST_MODEL_VERSION` selects the baseline models: `2.0.0` (default) or `1.0.0`. v2 always predicts 24 hours ahead, whatever horizon is requested. The files must match the SHA-256 values in `app/core/config.py`.
+- `VORTICAST_MODEL_VERSION` selects the baseline models: `2.0.0` (default) or `1.0.0`. Both only forecast 24 hours ahead. The files must match the SHA-256 values in `app/core/config.py`.
 - `SATELLITE_MODEL_PATH` points to the EfficientNetB0 checkpoint. It is not in `.env.example`; to use the same checkpoint as Docker Compose, add this to `.env`:
   ```bash
   SATELLITE_MODEL_PATH=../ml/saved_models/efficientnet_b0_finetuned/efficientnet_b0_best.pt
@@ -83,7 +83,7 @@ Runs feature extraction and ML inference on chronological storm observations.
   - `longitude` (float, `-180.0` to `180.0`, required)
   - `wind_speed_kts` (float `>= 0`, optional)
   - `central_pressure_mb` (float `> 0`, optional)
-- `forecast_horizon_hours`: Integer (`1` to `120`, default `24`).
+- `forecast_horizon_hours`: Only `24` is supported (default `24`); other values return `422`.
 
 **Response (`200 OK`):**
 ```json

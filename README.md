@@ -173,7 +173,7 @@ Optional values in the root `.env`:
 - `VORTICAST_AUTH_ADMIN_USERNAME` and `VORTICAST_AUTH_ADMIN_PASSWORD` create the first administrator on startup.
 - `VORTICAST_INTERNAL_IMPORT_TOKEN` enables ingestion.
 
-The compose file starts PostgreSQL, the ML service, the Java backend, and the frontend. It mounts `ml/saved_models/` read-only into the ML service.
+The compose file starts PostgreSQL, the ML service, the Java backend, and the frontend. It mounts `ml/saved_models/` read-only into the ML service. Uploaded satellite images are kept in the `satellite_uploads` volume, which `docker compose down -v` deletes.
 
 ### Local development
 Start the Java backend (port 8000):
@@ -238,7 +238,7 @@ Two versions exist. The ML service serves v2.0.0 unless `VORTICAST_MODEL_VERSION
 | v1.0.0 | 353.93 km | 39.46 kt |
 | v2.0.0 (default) | 180.68 km | 12.78 kt |
 
-> **24-hour forecasts only.** v2 was trained only on 24-hour targets and ignores the requested horizon. The API accepts 1 to 120 hours, but other values return the same 24-hour forecast with a different label.
+> **24-hour forecasts only.** Both versions ignore the requested horizon, so the API rejects anything other than 24 with `UNSUPPORTED_FORECAST_HORIZON` (400) until a model is trained for other horizons.
 
 Train v2 (this overwrites the v2 files in `ml/saved_models/`):
 ```bash

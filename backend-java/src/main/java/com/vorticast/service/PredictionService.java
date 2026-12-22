@@ -12,6 +12,7 @@ import com.vorticast.entity.Prediction;
 import com.vorticast.entity.Storm;
 import com.vorticast.exception.InsufficientObservationsException;
 import com.vorticast.exception.ResourceNotFoundException;
+import com.vorticast.exception.UnsupportedForecastHorizonException;
 import com.vorticast.repository.ObservationRepository;
 import com.vorticast.repository.PredictionRepository;
 import com.vorticast.repository.StormRepository;
@@ -27,6 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PredictionService {
+
+    /** The deployed models were trained only on 24-hour targets and ignore any other horizon. */
+    static final int SUPPORTED_HORIZON_HOURS = 24;
 
     private static final DateTimeFormatter SNAPSHOT_FMT =
         DateTimeFormatter.ofPattern("yyyyMMddHHmm").withZone(ZoneOffset.UTC);
@@ -53,6 +57,9 @@ public class PredictionService {
 
     @Transactional
     public PredictionResponseDto generatePrediction(PredictionRequestDto request) {
+        if (request.forecastHorizonHours() != SUPPORTED_HORIZON_HOURS) {
+            throw new UnsupportedForecastHorizonException(request.forecastHorizonHours(), SUPPORTED_HORIZON_HOURS);
+        }
         Integer stormId = Objects.requireNonNull(request.stormId());
         Storm storm = stormRepository.findById(stormId)
             .orElseThrow(() -> new ResourceNotFoundException("Storm", stormId));
