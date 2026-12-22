@@ -78,6 +78,25 @@ class PredictionIntelligenceTests {
     }
 
     @Test
+    void forecastWithoutARecentWindReadingIsNotRatedHigh() {
+        Instant t0 = Instant.parse("2023-10-01T00:00:00Z");
+        List<Observation> observations = new java.util.ArrayList<>();
+        observations.add(obs(t0, 15.0, -100.0, 50.0, 995.0));
+        for (int h = 18; h <= 36; h += 6) {
+            observations.add(obs(t0.plusSeconds(h * 3600L), 15.0 + h / 10.0, -100.0, null, 995.0));
+        }
+
+        PredictionIntelligenceDto noRecentWind = intelligenceService.assess(
+            observations, t0.plusSeconds(36 * 3600), 24, "Track", "2.0.0", "Int", "2.0.0", "snap", storm.getId());
+        assertThat(noRecentWind.reliabilityTier()).isNotEqualTo("HIGH");
+        assertThat(noRecentWind.warnings()).anyMatch(w -> "NO_RECENT_WIND_READING".equals(w.code()));
+
+        PredictionIntelligenceDto recentWind = intelligenceService.assess(
+            observations.subList(0, 3), t0.plusSeconds(24 * 3600), 24, "Track", "2.0.0", "Int", "2.0.0", "snap", storm.getId());
+        assertThat(recentWind.warnings()).noneMatch(w -> "NO_RECENT_WIND_READING".equals(w.code()));
+    }
+
+    @Test
     void reliabilityBoundariesMissingStaleInvalidAndReproducibility() {
         Instant t0 = Instant.parse("2023-10-01T00:00:00Z");
 
@@ -196,7 +215,7 @@ class PredictionIntelligenceTests {
             15.6, -99.8, 62.0, "knots", 24,
             "BaselineRidgeTrackModel", "1.0.0",
             "BaselineRidgeIntensityModel", "1.0.0",
-            Map.of("curr_lat", 14.5)
+            Map.of("curr_lat", 14.5), null, null
         ));
 
         mockMvc.perform(post("/api/v1/predictions")

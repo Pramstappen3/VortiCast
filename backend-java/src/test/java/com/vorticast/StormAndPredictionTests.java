@@ -97,7 +97,7 @@ class StormAndPredictionTests {
             16.95, -100.42, 82.3, "knots", 24,
             "BaselineRidgeTrackModel", "1.0.0",
             "BaselineRidgeIntensityModel", "1.0.0",
-            Map.of("curr_lat", 15.8, "curr_lon", -99.1)
+            Map.of("curr_lat", 15.8, "curr_lon", -99.1), null, null
         ));
 
         mockMvc.perform(post("/api/v1/predictions")
@@ -110,6 +110,18 @@ class StormAndPredictionTests {
             .andExpect(jsonPath("$.model_version").value("1.0.0"))
             .andExpect(jsonPath("$.intensity_model_name").value("BaselineRidgeIntensityModel"))
             .andExpect(jsonPath("$.intensity_model_version").value("1.0.0"));
+    }
+
+    @Test
+    void generatePredictionRejectsUnsupportedHorizon() throws Exception {
+        for (int hours : new int[] {6, 72}) {
+            mockMvc.perform(post("/api/v1/predictions")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"storm_id\":" + storm.getId() + ",\"forecast_horizon_hours\":" + hours + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("UNSUPPORTED_FORECAST_HORIZON"))
+                .andExpect(jsonPath("$.details.supported_hours").value(24));
+        }
     }
 
     @Test
@@ -129,7 +141,7 @@ class StormAndPredictionTests {
             16.95, -100.42, 82.3, "knots", 24,
             "BaselineRidgeTrackModel", "1.0.0",
             "BaselineRidgeIntensityModel", "1.0.0",
-            Map.of("curr_lat", 15.8)
+            Map.of("curr_lat", 15.8), null, null
         ));
         mockMvc.perform(post("/api/v1/predictions")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -140,7 +152,7 @@ class StormAndPredictionTests {
             17.20, -100.80, 85.0, "knots", 24,
             "BaselineRidgeTrackModel", "2.0.0",
             "BaselineRidgeIntensityModel", "2.0.0",
-            Map.of("curr_lat", 15.8)
+            Map.of("curr_lat", 15.8), null, null
         ));
         String secondBody = mockMvc.perform(post("/api/v1/predictions")
                 .contentType(MediaType.APPLICATION_JSON)

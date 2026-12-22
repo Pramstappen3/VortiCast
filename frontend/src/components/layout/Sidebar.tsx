@@ -22,7 +22,7 @@ interface SidebarProps {
 
 const navItems = [
   { to: '/', label: 'Overview', icon: LayoutDashboard },
-  { to: '/cyclones', label: 'Live Cyclones', icon: Wind, badge: '4' },
+  { to: '/cyclones', label: 'Cyclones', icon: Wind },
   { to: '/predictions', label: 'Track Prediction', icon: Compass },
   { to: '/analysis', label: 'Cyclone Analysis', icon: LineChart },
   { to: '/environmental-analytics', label: 'Env Analytics', icon: Waves },
@@ -91,11 +91,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onCloseMobile }) => {
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  {item.badge && (
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800/60 font-semibold">
-                      {item.badge}
-                    </span>
-                  )}
                   <ChevronRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 text-slate-500 transition-opacity" />
                 </div>
               </NavLink>
@@ -111,8 +106,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onCloseMobile }) => {
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-500"></span>
             </span>
             <div className="text-xs">
-              <p className="font-medium text-slate-200">NeuralTrack GNN</p>
-              <p className="text-[11px] text-slate-500">Inference: 18ms / lead cycle</p>
+              <p className="font-medium text-slate-200">Ridge regression models</p>
+              <p className="text-[11px] text-slate-500">24h track and wind forecasts</p>
             </div>
           </div>
         </div>

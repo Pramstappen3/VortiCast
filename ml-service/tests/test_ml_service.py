@@ -42,9 +42,9 @@ def client() -> TestClient:
     return TestClient(app)
 
 
-def test_default_config_selects_v1():
+def test_default_config_selects_v2():
     cfg = Settings()
-    assert cfg.VORTICAST_MODEL_VERSION == "1.0.0"
+    assert cfg.VORTICAST_MODEL_VERSION == "2.0.0"
 
 
 def test_unsupported_model_version_raises_clear_error():
@@ -168,6 +168,13 @@ def test_predict_rejects_insufficient_observations(client: TestClient):
     }
     resp = client.post("/ml/v1/predict", json=invalid_payload)
     assert resp.status_code == 422
+
+
+@pytest.mark.parametrize("hours", [6, 72])
+def test_predict_rejects_unsupported_horizon(client: TestClient, hours: int):
+    resp = client.post("/ml/v1/predict", json={**VALID_PAYLOAD, "forecast_horizon_hours": hours})
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["loc"] == ["body", "forecast_horizon_hours"]
 
 
 def test_predict_rejects_invalid_coordinates(client: TestClient):

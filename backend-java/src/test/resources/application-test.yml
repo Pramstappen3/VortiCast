@@ -10,3 +10,5 @@ spring:
   flyway:
     enabled: false
 
+vorticast:
+  satellite-upload-dir: target/test-uploads/satellite

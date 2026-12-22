@@ -8,10 +8,10 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from training.image_classification.config import EfficientNetTrainingConfig
-from training.image_classification.trainer import run_training
+from src.training.image_classification.config import EfficientNetTrainingConfig  # noqa: E402
+from src.training.image_classification.trainer import run_training  # noqa: E402
 
 
 def main() -> None:

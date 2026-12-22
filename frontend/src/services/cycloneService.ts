@@ -1,6 +1,6 @@
 import { apiConfig, apiGet } from './api';
 import { Cyclone, CycloneBasin, CycloneSummaryStats } from '../types/cyclone';
-import { classifyWindCategory } from '../utils/formatters';
+import { classifyWindCategory, compassDirection } from '../utils/formatters';
 import {
   MOCK_CYCLONES,
   MOCK_SUMMARY_STATS,
@@ -48,8 +48,11 @@ interface JavaStormAnalyticsDto {
 function mapAnalyticsToCyclone(a: JavaStormAnalyticsDto): Cyclone {
   const track = a.track ?? [];
   const latest = track.length > 0 ? track[track.length - 1] : undefined;
-  const windKts = latest?.wind_speed_kts ?? a.max_wind_speed_kts ?? 0;
-  const pressureHpa = latest?.central_pressure_mb ?? a.min_central_pressure_mb ?? 0;
+  // Wind and pressure are often missing from the newest row, so show the last recorded value.
+  const newestFirst = [...track].reverse();
+  const windKts = newestFirst.find((pt) => pt.wind_speed_kts !== null)?.wind_speed_kts ?? null;
+  const pressureHpa = newestFirst.find((pt) => pt.central_pressure_mb !== null)?.central_pressure_mb ?? undefined;
+  const direction = track.length > 1 ? compassDirection(track[track.length - 2], track[track.length - 1]) : null;
   const category = classifyWindCategory(windKts);
 
   return {
@@ -63,28 +66,25 @@ function mapAnalyticsToCyclone(a: JavaStormAnalyticsDto): Cyclone {
       lat: latest?.latitude ?? 0,
       lon: latest?.longitude ?? 0,
       windSpeedKnots: windKts,
-      windSpeedKmh: Math.round(windKts * 1.852),
       centralPressureHpa: pressureHpa,
-      movementDirection: 'N/A',
+      movementDirection: direction ?? 'N/A',
       movementSpeedKmh: Math.round(a.average_speed_kmh ?? 0),
       status: 'ACTIVE',
       category,
     },
     history: track.map((pt, idx) => {
-      const ptWind = pt.wind_speed_kts ?? 0;
       return {
         id: `${a.storm_id}-obs-${idx}`,
         lat: pt.latitude,
         lon: pt.longitude,
         timestamp: pt.timestamp_utc,
-        windSpeedKnots: ptWind,
+        windSpeedKnots: pt.wind_speed_kts,
         centralPressureHpa: pt.central_pressure_mb ?? undefined,
         category: classifyWindCategory(pt.wind_speed_kts),
         type: 'OBSERVED' as const,
       };
     }),
-    alertLevel: windKts >= 64 ? 'WARNING' : windKts >= 34 ? 'WATCH' : 'ADVISORY',
-    landfallThreat: false,
+    alertLevel: (windKts ?? 0) >= 64 ? 'WARNING' : (windKts ?? 0) >= 34 ? 'WATCH' : 'ADVISORY',
     affectedRegions: [],
   };
 }
@@ -99,13 +99,14 @@ export const cycloneService = {
       apiGet<{
         total_cyclones: number;
         max_recorded_wind_kts: number | null;
+        max_recorded_wind_storm: string | null;
         last_observation_utc: string | null;
       }>('/analytics/overview').catch(() => null),
     ]);
     return {
       activeCount: list.total,
       strongestWindKnots: overview?.max_recorded_wind_kts ?? 0,
-      strongestStormName: list.items[0]?.name || list.items[0]?.external_id || 'Unavailable',
+      strongestStormName: overview?.max_recorded_wind_storm ?? 'Unavailable',
       averageConfidencePct: null,
       lastUpdatedTimestamp: overview?.last_observation_utc ?? new Date().toISOString(),
     };

@@ -61,6 +61,21 @@ def calculate_speed_kmh(distance_km: float, dt_hours: float) -> float | None:
     return round(distance_km / dt_hours, 2)
 
 
+def find_imputed_inputs(observations: list[dict[str, Any]]) -> list[str]:
+    """Lists wind and pressure factors that rest on default values in the last two observations."""
+    prev, curr = sorted(observations, key=lambda x: parse_to_utc(x["timestamp_utc"]))[-2:]
+    imputed = []
+    for column, current_factor, trend_factor in (
+        ("wind_speed_kts", "current_wind", "wind_trend"),
+        ("central_pressure_mb", "current_pressure", "pressure_trend"),
+    ):
+        if curr.get(column) is None:
+            imputed.append(current_factor)
+        if curr.get(column) is None or prev.get(column) is None:
+            imputed.append(trend_factor)
+    return imputed
+
+
 def extract_features_from_sequence(
     observations: list[dict[str, Any]],
     forecast_horizon_hours: int = 24,

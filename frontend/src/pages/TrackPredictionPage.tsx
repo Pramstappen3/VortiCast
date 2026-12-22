@@ -9,7 +9,7 @@ import {
   Eye, 
   EyeOff
 } from 'lucide-react';
-import { formatCoordinates, formatWindSpeed, formatPressure, formatIsoDate } from '../utils/formatters';
+import { formatCoordinates, formatWindSpeed, formatPressure, formatIsoDate, formatTrackError } from '../utils/formatters';
 
 interface TrackPredictionPageProps {
   cyclones: Cyclone[];
@@ -43,10 +43,10 @@ export const TrackPredictionPage: React.FC<TrackPredictionPageProps> = ({
         <div>
           <h1 className="text-xl font-bold text-slate-100 tracking-tight flex items-center gap-2">
             <Compass className="h-5 w-5 text-cyan-400" />
-            <span>AI Trajectory Prediction & Forecast Cone</span>
+            <span>AI Track Prediction</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Multiscale Graph Neural Network (GNN) ensemble predictions integrated with numerical steering dynamics.
+            24-hour position and wind forecasts from Ridge regression models trained on IBTrACS storm tracks.
           </p>
         </div>
 
@@ -55,9 +55,11 @@ export const TrackPredictionPage: React.FC<TrackPredictionPageProps> = ({
             <Badge variant="cyan" size="md">
               Model: {prediction.modelShortCode}
             </Badge>
-            <Badge variant="emerald" size="md">
-              Confidence: {prediction.confidenceScore}%
-            </Badge>
+            {prediction.intelligence && (
+              <Badge variant="slate" size="md">
+                Reliability: {prediction.intelligence.reliabilityTier}
+              </Badge>
+            )}
           </div>
         )}
       </div>
@@ -97,7 +99,7 @@ export const TrackPredictionPage: React.FC<TrackPredictionPageProps> = ({
                 }`}
               >
                 {showCone ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                <span>Uncertainty Cone</span>
+                <span>Average Error</span>
               </button>
 
               <button
@@ -151,7 +153,7 @@ export const TrackPredictionPage: React.FC<TrackPredictionPageProps> = ({
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-mono font-bold text-sm text-cyan-300">+{pt.leadTimeHours}h</span>
-                      <span className="text-[10px] text-slate-500">±{pt.uncertaintyRadiusKm}km</span>
+                      <span className="text-[10px] text-slate-500">{formatTrackError(pt.uncertaintyRadiusKm)}</span>
                     </div>
                     <div className="text-xs font-semibold mt-1 truncate text-slate-200">
                       {formatWindSpeed(pt.windSpeedKnots, windUnit)}
@@ -192,15 +194,15 @@ export const TrackPredictionPage: React.FC<TrackPredictionPageProps> = ({
                       <span className="font-mono text-amber-300">{formatPressure(activePoint.centralPressureHpa)}</span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-400">Uncertainty Radius (Cone):</span>
-                      <span className="font-mono text-slate-300">±{activePoint.uncertaintyRadiusKm} km</span>
+                      <span className="text-slate-400">Average Track Error:</span>
+                      <span className="font-mono text-slate-300">{formatTrackError(activePoint.uncertaintyRadiusKm)}</span>
                     </div>
                   </div>
 
                   <div className="p-3 rounded-lg bg-navy-950/60 border border-slate-800 text-xs text-slate-400 space-y-1">
-                    <span className="font-semibold text-slate-300 block">Ensemble Spread Dynamics</span>
+                    <span className="font-semibold text-slate-300 block">What the circle means</span>
                     <p className="leading-relaxed text-[11px]">
-                      The 70% probability cone reflects trajectory divergence across 50 ensemble perturbations trained on European and American reanalysis forcing.
+                      Its radius is the model&apos;s average 24-hour track error on storms it was not trained on. It is the same for every storm, and the real position can fall outside it.
                     </p>
                   </div>
                 </>

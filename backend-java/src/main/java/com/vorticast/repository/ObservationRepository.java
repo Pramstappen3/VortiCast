@@ -2,6 +2,8 @@ package com.vorticast.repository;
 
 import com.vorticast.entity.Observation;
 import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,6 +13,9 @@ import org.springframework.stereotype.Repository;
 public interface ObservationRepository extends JpaRepository<Observation, Integer> {
     List<Observation> findByStormIdOrderByTimestampUtcAsc(Integer stormId);
     long countByStormId(Integer stormId);
+
+    @EntityGraph(attributePaths = "storm")
+    Optional<Observation> findFirstByWindSpeedKtsIsNotNullOrderByWindSpeedKtsDescIdAsc();
 
     @Query("SELECT COUNT(s.id) FROM Storm s WHERE (SELECT COUNT(o.id) FROM Observation o WHERE o.storm = s) >= :minCount")
     long countStormsWithMinObservations(@Param("minCount") long minCount);

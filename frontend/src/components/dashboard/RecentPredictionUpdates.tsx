@@ -2,6 +2,7 @@ import React from 'react';
 import { PredictionUpdateDelta } from '../../types/prediction';
 import { Card, CardHeader, CardContent } from '../ui/Card';
 import { Badge } from '../ui/Badge';
+import { ChangeAttributionBreakdown } from './ChangeAttributionBreakdown';
 import { 
   Activity, 
   Clock, 
@@ -21,7 +22,7 @@ export const RecentPredictionUpdates: React.FC<RecentPredictionUpdatesProps> = (
     <Card className="flex flex-col">
       <CardHeader
         title="Recent Prediction Updates & Delta Analysis"
-        subtitle="Tracking trajectory divergence and meteorological explanations"
+        subtitle="How each forecast changed and which model inputs moved it"
         icon={<Activity className="h-5 w-5 text-cyan-400" />}
         action={
           <Badge variant="cyan" size="sm">
@@ -77,10 +78,12 @@ export const RecentPredictionUpdates: React.FC<RecentPredictionUpdatesProps> = (
                           <span className="text-slate-400 font-sans">Max Wind:</span>
                           <span>{formatWindSpeed(update.previousPrediction.windSpeedKnots)}</span>
                         </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-400 font-sans">Pressure:</span>
-                          <span>{update.previousPrediction.centralPressureHpa} hPa</span>
-                        </div>
+                        {update.previousPrediction.centralPressureHpa !== undefined && (
+                          <div className="flex justify-between">
+                            <span className="text-slate-400 font-sans">Pressure:</span>
+                            <span>{update.previousPrediction.centralPressureHpa} hPa</span>
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -111,10 +114,12 @@ export const RecentPredictionUpdates: React.FC<RecentPredictionUpdatesProps> = (
                             {formatWindSpeed(update.updatedPrediction.windSpeedKnots)}
                           </span>
                         </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-400 font-sans">Pressure:</span>
-                          <span>{update.updatedPrediction.centralPressureHpa} hPa</span>
-                        </div>
+                        {update.updatedPrediction.centralPressureHpa !== undefined && (
+                          <div className="flex justify-between">
+                            <span className="text-slate-400 font-sans">Pressure:</span>
+                            <span>{update.updatedPrediction.centralPressureHpa} hPa</span>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -134,6 +139,13 @@ export const RecentPredictionUpdates: React.FC<RecentPredictionUpdatesProps> = (
                           <HelpCircle className="h-4 w-4 text-slate-400 flex-shrink-0" />
                           <span>Prediction change explanations are not available yet.</span>
                         </div>
+                      )}
+
+                      {update.attribution && (
+                        <ChangeAttributionBreakdown
+                          attribution={update.attribution}
+                          totalWindChangeKts={update.intensityShiftKnots}
+                        />
                       )}
 
                       {(update.reasonCodes?.length || update.previousModelVersion !== undefined) && (

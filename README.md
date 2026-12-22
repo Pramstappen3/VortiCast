@@ -3,26 +3,28 @@
 > **AI-Assisted Tropical Cyclone Monitoring, Prediction, and Analysis Platform**
 
 [![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.14-blue.svg)](https://www.python.org/)
+[![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://openjdk.org/projects/jdk/21/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-green.svg)](https://fastapi.tiangolo.com/)
-[![Tests](https://img.shields.io/badge/tests-21%20passed-brightgreen.svg)]()
 [![Code Style](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
 
 ---
 
 ## 1. Project Overview & Educational Disclaimer
 
-**VortiCast** is an educational and research prototype designed for analyzing historical tropical cyclone tracks, producing experimental track and intensity forecasts, and explaining why consecutive model forecasts shift over time.
+**VortiCast** is an educational and research prototype designed for analyzing historical tropical cyclone tracks, producing experimental track and intensity forecasts, and explaining why consecutive model forecasts shift over time. It also includes an **experimental** satellite image classifier (EfficientNetB0) that estimates Dvorak-style T-numbers.
 
 > [!CAUTION]
 > **Research and Educational Prototype Notice:**
 > VortiCast is **not** an operational meteorological agency or official weather warning system. Never describe unvalidated model output as an official cyclone warning or use it for emergency life/property decisions.
 
 ### Core Capabilities
-- **Historical Cyclone Ingestion:** Robust CSV parsing supporting NOAA IBTrACS formats, schema validation, coordinate sanity checks, and duplicate detection.
+- **Historical Cyclone Ingestion:** Robust CSV parsing supporting NOAA IBTrACS formats, schema validation, coordinate sanity checks, and duplicate handling.
 - **Track & Intensity Analytics:** Cumulative track distance, translation speed, forward bearings, intensity trends, and duration statistics.
-- **Experimental ML Forecasting:** Supervised baseline models (Ridge regression on velocity displacements and intensity deltas) and constant-motion / persistence benchmarks.
+- **Experimental ML Forecasting:** Supervised baseline models (Ridge regression predicting position and wind-speed changes), in two versions (v1.0.0 and v2.0.0).
 - **Immutable Forecast Versioning:** Every prediction is versioned with issuance timestamps, forecast horizon, and input observation snapshot provenance.
 - **Explainable Forecast Differences:** Quantifies track shifts (in kilometers via great-circle geodesic calculation), wind speed differences, changed input features, and version updates between successive forecast runs, coupled with honest scientific limitations to prevent unsupported causal claims.
+- **Experimental Satellite Classification:** EfficientNetB0 T-number classification of uploaded satellite images, with admin-only upload and analysis history. Not validated for operational use (see Section 6).
+- **Admin-Only Management:** Administrators sign in to manage cyclones, satellite imagery, user accounts, and audit logs. Public users can view data without signing in.
 
 ---
 
@@ -32,54 +34,59 @@
 VortiCast/
 ├── backend-java/                # Primary Java 21 + Spring Boot 3.4 backend (port 8000)
 │   ├── src/main/java/com/vorticast/
-│   │   ├── controller/          # REST controllers (Health, Storms, Predictions)
+│   │   ├── controller/          # REST controllers (storms, predictions, analytics, admin, internal ingestion)
 │   │   ├── service/             # Business logic, analytics, prediction orchestration & explanations
-│   │   ├── client/              # HTTP RestClient to Python ML service
-│   │   ├── entity/              # JPA entities (Storm, Observation, Prediction, PredictionExplanation)
+│   │   ├── client/              # HTTP RestClient to the Python ML service
+│   │   ├── config/              # Security filters (RBAC, internal token), CORS, ML client settings
+│   │   ├── entity/              # JPA entities (Storm, Observation, Prediction, SatelliteImage, ...)
 │   │   ├── repository/          # Spring Data JPA repositories
 │   │   └── exception/           # Domain exceptions & global error handler
 │   ├── src/main/resources/
 │   │   ├── application.yml      # Spring Boot & PostgreSQL configuration
-│   │   └── db/migration/        # Flyway SQL migrations (V1__initial_schema.sql)
+│   │   └── db/migration/        # Flyway SQL migrations (V1 through V9)
 │   ├── pom.xml                  # Maven build & dependencies
 │   ├── Dockerfile               # Java backend container
 │   └── .env.example             # Java backend environment template
 ├── ml-service/                  # Standalone Python + FastAPI ML inference service (port 8001)
 │   ├── app/
-│   │   ├── api/endpoints/       # /ml/v1/health & /ml/v1/predict
+│   │   ├── api/endpoints/       # Health, predictions, environmental features, satellite classification
 │   │   ├── ml/                  # Feature extraction & baseline models
 │   │   ├── schemas/             # Pydantic request/response contracts
-│   │   └── services/            # ModelLoader & InferenceService
+│   │   └── services/            # Model loader, inference, and EfficientNetB0 satellite classifier
 │   ├── tests/                   # Automated ML service tests
+│   ├── requirements.txt         # Inference dependencies (FastAPI, scikit-learn, torch, torchvision)
 │   ├── Dockerfile               # ML service container
 │   └── .env.example             # ML service environment template
 ├── frontend/                    # React 18 + Vite + TypeScript dashboard
 │   ├── src/
 │   │   ├── components/          # Reusable UI cards, maps, charts, and layouts
-│   │   ├── pages/               # Dashboard, Live Cyclones, Predictions, Analytics, etc.
+│   │   ├── pages/               # Dashboard, Live Cyclones, Predictions, Analytics, Admin, etc.
 │   │   ├── services/            # API client and meteorological services
 │   │   ├── types/               # TypeScript interfaces
 │   │   ├── mocks/               # Benchmark demonstration dataset
-│   │   ├── App.tsx              # Main routing and global state
+│   │   ├── App.tsx              # Main routing
 │   │   └── main.tsx             # Application bootstrap
 │   ├── package.json             # Frontend dependencies and build scripts
-│   ├── vite.config.ts           # Vite configuration with proxy and aliases
+│   ├── vite.config.ts           # Vite configuration
 │   ├── tailwind.config.js       # Tailwind CSS styling configuration
 │   └── .env.example             # Frontend environment template
-├── ml/                          # Dedicated Machine Learning & research environment
-│   ├── data/                    # Raw, processed, and external meteorological datasets
-│   │   ├── raw/
-│   │   ├── processed/
-│   │   └── external/
+├── ml/                          # Offline machine learning & research environment
+│   ├── configs/                 # Training configuration (EfficientNetB0)
+│   ├── data/                    # IBTrACS raw, processed, and external data
+│   ├── datasets/                # Satellite image datasets and manifests
+│   ├── docs/                    # Dataset documentation
+│   ├── evaluation_reports/      # JSON evaluation reports
 │   ├── notebooks/               # EDA and experimentation Jupyter notebooks
+│   ├── saved_models/            # Serialized model weights and trained artifacts (not in git)
+│   ├── scripts/                 # Training entry points
 │   ├── src/                     # ML modules (preprocessing, models, training, evaluation, prediction)
-│   ├── saved_models/            # Serialized model weights and trained artifacts
-│   ├── tests/                   # Unit and environment sanity tests
-│   ├── requirements.txt         # Pinned ML dependencies (scientific, netCDF4, xarray, scikit-learn)
+│   ├── tests/                   # Unit and integration tests
+│   ├── requirements.txt         # Pinned research dependencies
 │   ├── verify_env.py            # Environment and package verification script
 │   ├── .env.example             # ML environment configuration template
 │   └── README.md                # ML module documentation
-├── docker-compose.yml           # Optional PostgreSQL container
+├── docs/                        # Audit, verification, and ML phase reports
+├── docker-compose.yml           # PostgreSQL, ML service, backend, and frontend containers
 ├── .gitignore                   # Root gitignore
 └── README.md                    # Project documentation
 ```
@@ -89,155 +96,180 @@ VortiCast/
 ## 3. Getting Started & Installation
 
 ### Prerequisites
-- Python 3.11 or newer (tested with 3.11, 3.12, 3.14).
-- Node.js 18+ and npm.
-- Optional: Docker and Docker Compose (if using PostgreSQL).
+- Java 21 and Maven (backend).
+- Python 3.11 or newer (ML service and research environment; tested with 3.11, 3.12, 3.14).
+- Node.js 18+ and npm (frontend).
+- Docker and Docker Compose (recommended for PostgreSQL, or for running all services).
 
 ### Main Backend Setup (`backend-java/`)
-1. Navigate to the `backend-java/` directory:
+1. Navigate to the `backend-java/` directory and create your local environment file:
    ```bash
    cd backend-java
-   ```
-2. Create your local environment file from the template:
-   ```bash
    cp .env.example .env
    ```
-3. Start PostgreSQL 16 (`docker compose up -d db`) and run tests:
+   The backend loads this file when started from `backend-java/`. Write values without quotes; real environment variables take precedence.
+2. Start PostgreSQL 16 from the repository root (`docker compose up -d db`). Flyway applies migrations V1–V9 on startup.
+3. Run the test suite (uses in-memory H2, so PostgreSQL is not needed):
    ```bash
    mvn test
    ```
 
 ### ML Inference Service Setup (`ml-service/`)
-1. Navigate to `ml-service/` and copy `.env.example` to `.env`:
+1. Navigate to `ml-service/` and create your local environment file:
    ```bash
    cd ml-service
    cp .env.example .env
    ```
-2. Ensure trained `.joblib` artifacts are present in `ml/saved_models/` and run:
+2. Install dependencies (`pip install -r requirements.txt`), make sure the baseline `.joblib` artifacts are present in `ml/saved_models/` (see Section 6), then run:
    ```bash
-   uvicorn app.main:app --host 0.0.0.0 --port 8001
+   uvicorn app.main:app --host 0.0.0.0 --port 8001 --env-file .env
    ```
 
 ### Frontend Setup
-1. Navigate to the `frontend/` directory:
+1. Navigate to the `frontend/` directory and install dependencies:
    ```bash
    cd frontend
-   ```
-2. Install dependencies:
-   ```bash
    npm ci
    ```
-3. Create your local frontend environment file from the template:
+2. Create your local frontend environment file from the template:
    ```bash
    cp .env.example .env
    ```
-4. Configure frontend environment variables in `frontend/.env`:
-   * **`VITE_API_BASE_URL`**: Target backend API URL (default: `http://localhost:8000/api/v1`). Change this if the backend runs on a different host or port.
+3. Configure frontend environment variables in `frontend/.env`:
+   * **`VITE_API_BASE_URL`**: Target backend API URL (default when empty: `http://<current-host>:8000/api/v1`). Change this if the backend runs on a different host or port.
    * **`VITE_USE_MOCK_DATA`**:
-     * Set to `true` (default) to utilize the high-fidelity demonstration dataset.
-     * Set to `false` to enforce a direct connection to the live FastAPI backend server.
-   * **`VITE_MAP_TILE_URL`** & **`VITE_MAP_ATTRIBUTION`**: Optional custom CartoDB or OpenStreetMap tile server configuration.
+     * `true` (the value in `.env.example`) shows the built-in demonstration dataset.
+     * `false` connects directly to the live backend and surfaces errors instead of falling back to mock data. The Docker Compose frontend uses `false`.
+   * **`VITE_MAP_TILE_URL`** & **`VITE_MAP_ATTRIBUTION`**: Optional custom map tile server configuration.
 
 ### Machine Learning Environment Setup (`ml/`)
-1. Navigate to the `ml/` directory:
+1. Navigate to the `ml/` directory and create an isolated Python virtual environment:
    ```bash
    cd ml
-   ```
-2. Create and activate an isolated Python virtual environment:
-   ```bash
-   # Create virtual environment
    python3 -m venv .venv
-
-   # Activate on Linux / macOS
-   source .venv/bin/activate
-
-   # Activate on Windows (Command Prompt)
-   .venv\Scripts\activate.bat
+   source .venv/bin/activate      # Linux / macOS
+   # .venv\Scripts\activate.bat   # Windows (Command Prompt)
    ```
-3. Install ML dependencies (scientific stack, xarray, netCDF4, h5py, scikit-learn, Jupyter):
+2. Install the research dependencies and create your local configuration:
    ```bash
    pip install -r requirements.txt
-   ```
-4. Create local configuration file from template:
-   ```bash
    cp .env.example .env
    ```
-5. Verify the environment:
+3. Verify the environment:
    ```bash
    python verify_env.py
-   ```
-6. (Optional) Launch Jupyter Notebook for research and prototyping:
-   ```bash
-   jupyter notebook --notebook-dir=notebooks
    ```
 
 ---
 
 ## 4. Running the Applications
 
-### Start Main Java Backend (port 8000):
+### Docker Compose (all services)
+```bash
+cp .env.example .env            # repository root; set POSTGRES_PASSWORD (required)
+docker compose up -d --build
+```
+Optional values in the root `.env`:
+- `VORTICAST_AUTH_ADMIN_USERNAME` and `VORTICAST_AUTH_ADMIN_PASSWORD` create the first administrator on startup.
+- `VORTICAST_INTERNAL_IMPORT_TOKEN` enables ingestion.
+
+The compose file starts PostgreSQL, the ML service, the Java backend, and the frontend. It mounts `ml/saved_models/` read-only into the ML service. Uploaded satellite images are kept in the `satellite_uploads` volume, which `docker compose down -v` deletes.
+
+### Local development
+Start the Java backend (port 8000):
 ```bash
 cd backend-java
 mvn spring-boot:run
 ```
-
-Once running:
-- **API Root**: [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health)
-- **ML Service Health**: [http://localhost:8001/ml/v1/health](http://localhost:8001/ml/v1/health)
-
-### Start Frontend Development Server:
+Start the ML service (port 8001) in a separate terminal, from `ml-service/`:
 ```bash
-cd frontend
+uvicorn app.main:app --host 0.0.0.0 --port 8001 --env-file .env
+```
+Start the frontend dev server (port 5173), from `frontend/`:
+```bash
 npm run dev
 ```
 
 Once running:
-- **Dashboard Interface**: [http://localhost:5173/](http://localhost:5173/)
+- **Backend health**: [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health)
+- **ML service health**: [http://localhost:8001/ml/v1/health](http://localhost:8001/ml/v1/health)
+- **ML service API docs**: [http://localhost:8001/docs](http://localhost:8001/docs)
+- **Dashboard**: [http://localhost:5173/](http://localhost:5173/)
 
 ---
 
 ## 5. Dataset Ingestion
 
-VortiCast provides a CLI ingestion tool supporting historical best-track data from **NOAA IBTrACS** ([NOAA NCEI IBTrACS Archive](https://www.ncei.noaa.gov/products/international-best-track-archive)).
+VortiCast ingests historical best-track data from **NOAA IBTrACS** ([NOAA NCEI IBTrACS Archive](https://www.ncei.noaa.gov/products/international-best-track-archive)). The pipeline has three stages, all run from `ml/`:
 
-A sample dataset containing tracks for Hurricane Otis (2023) and Cyclone Biparjoy (2023) is included in `data/raw/sample_ibtracs.csv`.
+1. **Acquire** the raw IBTrACS file:
+   ```bash
+   python src/preprocessing/ibtracs_acquisition.py
+   ```
+2. **Clean** it into a processed CSV. This drops rows with invalid coordinates and duplicate storm/time pairs, normalizes timestamps to UTC, and blanks out impossible wind and pressure values:
+   ```bash
+   python src/preprocessing/ibtracs_cleaner.py \
+     --input data/raw/ibtracs.last3years.list.v04r01.csv \
+     --output data/processed/ibtracs_last3years_clean.csv
+   ```
+3. **Sync** the cleaned data to the backend:
+   ```bash
+   # Dry run: no database writes
+   python src/preprocessing/sync_to_backend.py --dry-run
 
-### Validate with a Dry-Run (No DB writes):
-```bash
-python scripts/import_dataset.py --file data/raw/sample_ibtracs.csv --dry-run
-```
+   # Real sync: requires the backend's internal import token
+   export VORTICAST_INTERNAL_IMPORT_TOKEN=<your-token>
+   python src/preprocessing/sync_to_backend.py
+   ```
 
-### Ingest Data into the Database:
-```bash
-python scripts/import_dataset.py --file data/raw/sample_ibtracs.csv
-```
+The sync sends batches to `POST /api/v1/internal/ingestion/storms`. Ingestion is disabled until `VORTICAST_INTERNAL_IMPORT_TOKEN` is set on the backend. Re-running it does not duplicate observations: existing ones are matched by timestamp and source. Past runs are listed at `GET /api/v1/internal/ingestion/runs`.
 
-The ingestion tool:
-1. Validates coordinate boundaries (-90 to 90 lat, -180 to 180 lon).
-2. Normalizes timestamps to UTC.
-3. Standardizes units (`knots` for wind speed, `mb` for central pressure).
-4. Detects and skips duplicate observations.
-5. Emits a structured JSON summary report detailing imported, skipped, and rejected records.
+The raw and processed CSVs under `ml/data/` are not in git, so a fresh clone must run steps 1 and 2 first.
 
 ---
 
-## 6. Training & Evaluating Baseline Models
+## 6. Training & Evaluating Models
 
-### Train Baseline Models:
-```bash
-python training/train_baseline.py
-```
-This script:
-- Queries historical observations grouped by storm.
-- Performs a **storm-aware chronological split** (train storms vs test storms) to prevent data leakage.
-- Trains `BaselineMLTrackModel` and `BaselineMLIntensityModel` using Ridge regression on motion velocity and intensity change features.
-- Saves model artifacts into `data/artifacts/`.
-- Evaluates track displacement errors (in km) and intensity MAE/RMSE compared against a constant-motion and persistence reference benchmark.
+### Baseline Track & Intensity Models
+Two versions exist. The ML service serves v2.0.0 unless `VORTICAST_MODEL_VERSION=1.0.0` is set. Both were evaluated on the same 124 held-out storms at a 24-hour horizon:
 
-### Evaluate Models:
+| Version | Mean track error | Wind MAE |
+| :--- | ---: | ---: |
+| v1.0.0 | 353.93 km | 39.46 kt |
+| v2.0.0 (default) | 180.68 km | 12.78 kt |
+| v2.0.0 as served, with gaps filled | 180.6 km | 11.41 kt |
+
+IBTrACS often has no wind or pressure on every second row. When serving forecasts, the ML service fills gaps in the last two rows from readings within 24 hours (`ml-service/app/ml/gap_filling.py`). The training and evaluation scripts do not, so they reproduce the first two rows. When the latest wind is missing, gap filling cuts wind MAE from 24.0 to 10.8 kt (73 held-out samples).
+
+> **24-hour forecasts only.** Both versions ignore the requested horizon, so the API rejects anything other than 24 with `UNSUPPORTED_FORECAST_HORIZON` (400) until a model is trained for other horizons.
+
+Train v2 (this overwrites the v2 files in `ml/saved_models/`):
 ```bash
-python training/evaluate_model.py
+cd ml
+python src/training/train_v2.py
 ```
+It splits storms chronologically so no storm appears in both training and test data, then tunes and fits scaled Ridge models for track and intensity.
+
+> **After retraining**, update the v2 SHA-256 values in `ml-service/app/core/config.py`. The ML service rejects any artifact whose checksum does not match.
+
+Evaluate on held-out data:
+```bash
+# v1.0.0
+python src/evaluation/run_evaluation.py --dataset data/processed/ibtracs_last3years_clean.csv
+
+# v1.0.0 against v2.0.0
+python src/evaluation/compare_v1_v2.py
+```
+Reports are written to `ml/evaluation_reports/`.
+
+### Satellite Classifier (EfficientNetB0) — Experimental
+- Training entry point: `ml/scripts/train_efficientnet_b0.py`, configured by `ml/configs/efficientnet_b0.json`. See `ml/README.md` for how to run it.
+- The classifier predicts one of `T1.5` to `T8` from PNG or JPEG satellite images.
+- **Status: experimental.** On the held-out test split (177 images), the `efficientnet_b0_finetuned` checkpoint reaches 0.42 accuracy and 0.37 macro-F1. The T1.5 and T8 classes have very few training images, and the expanded dataset (`ml/datasets/expanded_v1/`) has no independently verified images yet. Treat outputs as unvalidated.
+- The ML service loads the checkpoint at the path set by `SATELLITE_MODEL_PATH`. Without it, the service reports `SATELLITE_MODEL_NOT_TRAINED` (503). `docker-compose.yml` currently points at `ml/saved_models/efficientnet_b0_finetuned/efficientnet_b0_best.pt`.
+
+### Model Artifacts Are Not in Git
+Trained `.joblib` and `.pt` files are excluded by `.gitignore`. A fresh clone has no models, so forecast and satellite endpoints will return unavailable errors until the artifacts are in place. Copy the whole `ml/saved_models/` folder from a machine that has it. The files must be byte-identical, because the ML service verifies the baseline models by SHA-256.
 
 ---
 
@@ -262,7 +294,7 @@ Response:
   "predicted_wind_speed_kts": 82.3,
   "wind_speed_unit": "knots",
   "model_name": "BaselineRidgeTrackModel",
-  "model_version": "1.0.0",
+  "model_version": "2.0.0",
   "input_snapshot_id": "2023297N10087_obs11_202310250600",
   "status": "completed"
 }
@@ -320,25 +352,31 @@ Response:
 
 ## 8. Automated Testing & Code Quality
 
-### Backend Tests & Linting:
+### Java Backend
 ```bash
-cd backend
-# Run Pytest suite (24 tests)
-pytest tests/ -v
-
-# Check code quality and linting using Ruff
-ruff check .
-
-# Format code
-ruff format .
+cd backend-java
+mvn test
 ```
 
-### Frontend Type-Checking & Production Build:
+### ML Inference Service
+```bash
+cd ml-service
+python -m pytest tests/ -v
+```
+
+### ML Research Environment
+```bash
+cd ml
+python -m pytest tests/ -v
+```
+
+### Frontend Type-Checking & Production Build
 ```bash
 cd frontend
-# TypeScript check and Vite production build
-npm run build
+npm run build      # runs tsc, then vite build
 ```
+
+Test counts change as the suites grow, so check each run's output rather than this README.
 
 ---
 
@@ -346,23 +384,27 @@ npm run build
 
 | Feature | Out-of-the-Box (Immediate) | Requires Imported Dataset | Requires Trained Model |
 | :--- | :---: | :---: | :---: |
-| **API Root & Documentation** (`/`, `/docs`) |  Yes | No | No |
+| **ML Service API Documentation** (port 8001, `/docs`) |  Yes | No | No |
 | **System Health Check** (`/api/v1/health`) |  Yes | No | No |
-| **CSV Dry-Run Validation** |  Yes | Yes (CSV file) | No |
-| **Database Ingestion** |  Yes | Yes (CSV file) | No |
-| **Storm & Observation Queries** |  Yes (empty if no data) | Yes | No |
+| **Public Storm & Observation Queries** |  Yes (empty if no data) | Yes | No |
 | **Storm Track Analytics** |  Yes (empty if no data) | Yes | No |
+| **Dataset Ingestion** (internal, token-protected) |  No (token required) | Yes (cleaned CSV) | No |
 | **Model Training & Evaluation** |  No | Yes (>= 24h tracks) | No |
-| **Forecast Generation** (`POST /predictions`) |  No | Yes (>= 2 observations)| Yes |
+| **Forecast Generation** (`POST /predictions`) |  No | Yes (>= 2 observations) | Yes |
 | **Prediction Change Explanations** |  No | Yes | Yes (>= 2 forecast runs) |
+| **Satellite Classification** (experimental, admin) |  No | Yes (uploaded images) | Yes (EfficientNetB0 checkpoint) |
 
 ---
 
 ## 10. Troubleshooting
 
 - **Error: `MODEL_NOT_AVAILABLE` (503 Service Unavailable)**:
-  Verify `ml-service/` is running and `MODEL_ARTIFACTS_DIR` points to `ml/saved_models/` containing the verified `.joblib` model artifacts. To retrain or evaluate models in the research environment, use `ml/` (see `ml/README.md`).
+  Verify `MODEL_ARTIFACTS_DIR` points to `ml/saved_models/` containing the `.joblib` model artifacts. This error also appears when a file's SHA-256 does not match `ml-service/app/core/config.py`. See Section 6.
+- **Error: `SATELLITE_MODEL_NOT_TRAINED` (503 Service Unavailable)**:
+  Set `SATELLITE_MODEL_PATH` for the ML service to a valid EfficientNetB0 checkpoint. It must be a real environment variable, so start `uvicorn` with `--env-file .env` if you keep it in `ml-service/.env`.
+- **Error: `IMPORT_DISABLED` (503) or `UNAUTHORIZED` (401) on ingestion**:
+  Set `VORTICAST_INTERNAL_IMPORT_TOKEN` on the backend and send the same value in the `X-Internal-Token` header (the sync script does this for you).
 - **Error: `InsufficientObservationsException` (400 Bad Request)**:
   A storm must have at least 2 chronological observations in PostgreSQL to extract movement dynamics and speed.
 - **PostgreSQL Connection Error**:
-  Verify the `postgres` service is running (`docker compose up -d db`) and `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` are configured in `.env`.
+  Verify the `db` service is running (`docker compose up -d db`) and `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` are set in `backend-java/.env`, and that you started the backend from `backend-java/`.

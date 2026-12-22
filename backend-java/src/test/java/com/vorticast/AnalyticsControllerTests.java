@@ -94,6 +94,7 @@ class AnalyticsControllerTests {
             .andExpect(jsonPath("$.total_observations").value(2))
             .andExpect(jsonPath("$.cyclones_with_sufficient_observations").value(1))
             .andExpect(jsonPath("$.max_recorded_wind_kts").value(60.0))
+            .andExpect(jsonPath("$.max_recorded_wind_storm").isNotEmpty())
             .andExpect(jsonPath("$.avg_recorded_wind_kts").value(60.0));
 
         mockMvc.perform(get("/api/v1/analytics/cyclones/frequency"))

@@ -106,6 +106,8 @@ stack-data==0.6.3
 terminado==0.18.1
 threadpoolctl==3.8.0
 tinycss2==1.5.1
+torch==2.15.0
+torchvision==0.29.2
 tornado==6.6
 tqdm==4.70.1
 traitlets==5.16.1

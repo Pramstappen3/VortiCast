@@ -97,7 +97,7 @@ export const TopNav: React.FC<TopNavProps> = ({
         >
           <Radio className="h-3 w-3 text-emerald-400 animate-pulse" />
           <span className="hidden sm:inline font-mono text-[11px]">
-            {apiConfig.useMock ? 'DEMO DATASET' : 'LIVE FEED'}
+            {apiConfig.useMock ? 'DEMO DATASET' : 'BACKEND DATA'}
           </span>
         </div>
 

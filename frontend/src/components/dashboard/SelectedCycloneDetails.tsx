@@ -79,7 +79,7 @@ export const SelectedCycloneDetails: React.FC<SelectedCycloneDetailsProps> = ({
             <div className="text-sm font-mono font-semibold text-slate-100">
               {formatCoordinates(cyclone.current.lat, cyclone.current.lon)}
             </div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Satellite / Radar fix</div>
+            <div className="text-[10px] text-slate-500 mt-0.5">Latest observation</div>
           </div>
 
           {/* Maximum Sustained Wind */}
@@ -92,7 +92,7 @@ export const SelectedCycloneDetails: React.FC<SelectedCycloneDetailsProps> = ({
               {formatWindSpeed(cyclone.current.windSpeedKnots, windUnit)}
             </div>
             <div className="text-[10px] text-slate-500 mt-0.5">
-              Gusts up to {Math.round(cyclone.current.windSpeedKnots * 1.25)} kt
+              Last recorded value
             </div>
           </div>
 
@@ -105,19 +105,19 @@ export const SelectedCycloneDetails: React.FC<SelectedCycloneDetailsProps> = ({
             <div className="text-sm font-mono font-semibold text-amber-300">
               {formatPressure(cyclone.current.centralPressureHpa)}
             </div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Barometric center</div>
+            <div className="text-[10px] text-slate-500 mt-0.5">Last recorded value</div>
           </div>
 
           {/* Movement Vector */}
           <div className="bg-navy-950/70 p-3 rounded-lg border border-slate-800">
             <div className="flex items-center gap-1.5 text-xs text-slate-400 mb-1">
               <Compass className="h-3.5 w-3.5 text-indigo-400" />
-              <span>Movement Vector</span>
+              <span>Movement</span>
             </div>
             <div className="text-sm font-mono font-semibold text-slate-100">
               {cyclone.current.movementDirection} @ {cyclone.current.movementSpeedKmh} km/h
             </div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Forward translation</div>
+            <div className="text-[10px] text-slate-500 mt-0.5">Latest direction, average speed</div>
           </div>
         </div>
 
@@ -136,17 +136,18 @@ export const SelectedCycloneDetails: React.FC<SelectedCycloneDetailsProps> = ({
         <div className="bg-navy-950/70 p-3 rounded-lg border border-slate-800">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-slate-300">Landfall Assessment</span>
-            {cyclone.landfallThreat ? (
+            {cyclone.landfallThreat === undefined ? (
+              <Badge variant="slate" size="sm">Not Assessed</Badge>
+            ) : cyclone.landfallThreat ? (
               <Badge variant="rose" size="sm" dot>Threat Imminent</Badge>
             ) : (
-              <Badge variant="emerald" size="sm">Open Ocean Drift</Badge>
+              <Badge variant="emerald" size="sm">No Threat</Badge>
             )}
           </div>
           <div className="text-xs text-slate-400">
-            <span className="text-slate-500">Monitored Sectors: </span>
             {cyclone.affectedRegions.length > 0
-              ? cyclone.affectedRegions.join(', ')
-              : 'No coastal sectors under watch'}
+              ? `Affected regions: ${cyclone.affectedRegions.join(', ')}`
+              : 'VortiCast does not predict landfall. Check the forecast track on the map.'}
           </div>
         </div>
       </CardContent>

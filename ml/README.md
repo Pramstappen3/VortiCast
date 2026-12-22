@@ -1,4 +1,4 @@
-# VortiCast – Machine Learning Module (Phase 1)
+# VortiCast – Machine Learning Module
 
 This directory contains the Machine Learning (ML) research, data processing, and predictive modeling environment for **VortiCast**, a cyclone prediction and analysis platform.
 
@@ -10,11 +10,15 @@ The ML module is designed to operate independently during experimentation, resea
 
 ```text
 ml/
-├── data/
-│   ├── raw/                 # Unmodified raw source data (IBTrACS, IMD, satellite/reanalysis NetCDF/HDF5)
+├── configs/                 # Training configuration (EfficientNetB0)
+├── data/                    # IBTrACS and environmental data (contents not in git)
+│   ├── raw/                 # Unmodified raw source data
 │   ├── processed/           # Cleaned, normalized, and feature-engineered datasets
 │   └── external/            # External auxiliary datasets (geographical boundaries, bathymetry, SST)
 │
+├── datasets/                # Historical CSVs, satellite manifests, and staged expanded_v1 dataset
+├── docs/                    # Historical dataset documentation
+├── evaluation_reports/      # JSON evaluation reports for the baseline models
 ├── notebooks/               # Jupyter notebooks for exploratory data analysis (EDA) and prototyping
 │
 ├── src/                     # Core reusable Python source packages
@@ -23,9 +27,10 @@ ml/
 │   ├── models/              # Model architectures, estimators, and neural network definitions
 │   ├── training/            # Training loops, hyperparameter optimization, and cross-validation
 │   ├── evaluation/          # Metrics, error analysis, validation curves, and evaluation reports
-│   └── prediction/          # Inference pipelines, post-processing, and artifact loading
+│   └── prediction/          # Placeholder package (inference lives in ml-service/)
 │
-├── saved_models/            # Serialized model weights, pipeline artifacts, and encoders
+├── saved_models/            # Trained .joblib and .pt files (not in git)
+├── scripts/                 # EfficientNetB0 training entry point
 │
 ├── tests/                   # Unit and integration tests for ML routines
 │
@@ -44,7 +49,7 @@ ml/
 The ML module uses an isolated Python virtual environment (`.venv`) to ensure reproducibility without affecting global packages or other VortiCast services.
 
 ### Prerequisites
-- Python 3.9+ (Python 3.14.x tested and supported)
+- Python 3.11+ (developed and tested on 3.14; the pinned packages may not all support older versions)
 - `pip` package manager
 
 ### Create the Virtual Environment
@@ -95,7 +100,7 @@ pip install -r requirements.txt
 
 ### Essential Installed Libraries:
 - **Data Manipulation & Analysis:** `numpy`, `pandas`, `scipy`
-- **Machine Learning:** `scikit-learn`, `joblib`
+- **Machine Learning:** `scikit-learn`, `joblib`, `torch`, `torchvision`
 - **Meteorological & Scientific Formats:** `xarray`, `netCDF4`, `h5py`
 - **Visualization:** `matplotlib`, `seaborn`
 - **Interactive Prototyping:** `jupyter`, `notebook`
@@ -128,7 +133,7 @@ Or execute directly with the environment binary:
 ./.venv/bin/python verify_env.py
 ```
 
-Expected output:
+Expected output (versions may differ; `torch` is not checked):
 ```text
 =================================================================
  VortiCast ML Environment Verification
@@ -187,11 +192,42 @@ The notebook interface will open in your default browser at `http://localhost:88
 
 ---
 
-## 8. Running Tests
+## 8. Training & Evaluation
+
+### Baseline track and intensity models
+Run from `ml/`. The root `README.md` (Sections 5 and 6) covers getting the data, the results, and the checksum update needed after retraining.
+```bash
+python src/training/train_v2.py
+python src/evaluation/compare_v1_v2.py
+```
+
+### EfficientNetB0 satellite classifier (experimental)
+Run from the **repository root**, because the config uses paths relative to it:
+```bash
+ml/.venv/bin/python ml/scripts/train_efficientnet_b0.py --config ml/configs/efficientnet_b0.json
+```
+Before running it:
+- The first run downloads ImageNet weights (about 21 MB) from PyTorch. To work offline, set `pretrained_weights_path` to a local file.
+- It writes to `ml/saved_models/efficientnet_b0/` and will replace the baseline checkpoint there. Change `checkpoint_dir` to keep it.
+- The satellite images are not in git, so they must be present in `ml/datasets/processed/satellite/`.
+
+Test-split results (177 images):
+
+| Checkpoint | Accuracy | Macro-F1 |
+| :--- | ---: | ---: |
+| `efficientnet_b0` (frozen backbone) | 0.3390 | 0.2733 |
+| `efficientnet_b0_finetuned` (used by Docker Compose) | 0.4237 | 0.3742 |
+| `efficientnet_b0_phase33_expC` | 0.3672 | 0.3015 |
+
+T1.5 and T8 have only 25 and 9 training images. The detailed reports are in `docs/ml/`.
+
+---
+
+## 9. Running Tests
 
 Run unit tests across the ML suite using `pytest`:
 
 ```bash
-pytest tests/
+python -m pytest tests/ -v
 ```
 

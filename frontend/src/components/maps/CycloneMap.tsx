@@ -12,7 +12,7 @@ import {
 import L from 'leaflet';
 import { Cyclone } from '../../types/cyclone';
 import { ForecastPoint } from '../../types/prediction';
-import { formatCoordinates, formatWindSpeed, formatPressure, getCategoryBadgeStyle } from '../../utils/formatters';
+import { formatCoordinates, formatWindSpeed, formatPressure, formatTrackError, getCategoryBadgeStyle } from '../../utils/formatters';
 import {
   GIBS_LAYERS,
   buildGibsTileUrl,
@@ -284,7 +284,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
           </div>
           <div className="flex items-center gap-2">
             <span className="w-3 h-0.5 border-t border-dashed border-cyan-400"></span>
-            <span>AI Trajectory (+12h to +120h)</span>
+            <span>AI Forecast Track</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-purple-500/80"></span>
@@ -384,11 +384,11 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
 
         {/* Forecast Uncertainty Circles (Cone of Uncertainty) */}
         {showForecastCone &&
-          forecastPoints.map((fp) => (
+          forecastPoints.filter((fp) => fp.uncertaintyRadiusKm !== undefined).map((fp) => (
             <Circle
               key={`cone-${fp.id}`}
               center={[fp.lat, fp.lon]}
-              radius={(fp.uncertaintyRadiusKm || 50) * 1000}
+              radius={(fp.uncertaintyRadiusKm ?? 0) * 1000}
               pathOptions={{
                 color: '#0891B2',
                 fillColor: '#22D3EE',
@@ -416,7 +416,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
               <div className="p-2.5 text-xs bg-navy-900 text-slate-100 min-w-[170px]">
                 <div className="flex items-center justify-between border-b border-slate-700/60 pb-1 mb-1.5">
                   <span className="font-bold text-cyan-400 font-mono">+{fp.leadTimeHours}h Forecast</span>
-                  <span className="text-[10px] text-slate-400">AI Ensemble</span>
+                  <span className="text-[10px] text-slate-400">AI Forecast</span>
                 </div>
                 <div className="space-y-1">
                   <div className="flex justify-between">
@@ -432,8 +432,8 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
                     <span className="font-mono text-slate-300">{formatPressure(fp.centralPressureHpa)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Uncertainty:</span>
-                    <span className="font-mono text-slate-400">±{fp.uncertaintyRadiusKm} km</span>
+                    <span className="text-slate-400">Average error:</span>
+                    <span className="font-mono text-slate-400">{formatTrackError(fp.uncertaintyRadiusKm)}</span>
                   </div>
                   <p className="text-[10px] text-slate-500 pt-1 border-t border-slate-800">
                     Valid: {new Date(fp.validTime).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC
@@ -481,7 +481,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
                     <div className="flex justify-between">
                       <span className="text-slate-400">Sustained Wind:</span>
                       <span className="font-mono font-bold text-cyan-300">
-                        {formatWindSpeed(cyclone.current.windSpeedKnots)} ({cyclone.current.windSpeedKmh} km/h)
+                        {formatWindSpeed(cyclone.current.windSpeedKnots)}
                       </span>
                     </div>
                     <div className="flex justify-between">

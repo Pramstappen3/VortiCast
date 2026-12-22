@@ -1,6 +1,7 @@
 """Pydantic request schemas for ML inference."""
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -23,10 +24,9 @@ class PredictionRequest(BaseModel):
         min_length=2,
         description="Chronological storm observations (minimum 2 required for motion dynamics)",
     )
-    forecast_horizon_hours: int = Field(
+    # The deployed models were trained only on 24-hour targets and ignore any other horizon.
+    forecast_horizon_hours: Literal[24] = Field(
         default=24,
-        ge=1,
-        le=120,
-        description="Forecast lead time in hours",
+        description="Forecast lead time in hours (only 24 is supported)",
     )
 

@@ -70,10 +70,27 @@ export interface JavaPredictionComparisonResponse {
   evidence_completeness?: string;
   reason_codes?: string[];
   variables_changed: string[];
+  change_attribution?: {
+    method: string;
+    factors: Array<{
+      factor: string;
+      label: string;
+      previous_wind_kts: number;
+      current_wind_kts: number;
+      wind_change_kts: number;
+      track_north_km: number;
+      track_east_km: number;
+    }>;
+    unattributed_wind_kts: number;
+    imputed_factors: string[];
+  } | null;
   explanation_method: string;
   evidence: Array<{ metric: string; description: string }>;
   limitations: string[];
 }
+
+/** Average 24-hour track error on 124 held-out storms, by track model version (see README). */
+const HELD_OUT_TRACK_ERROR_KM: Record<string, number> = { '1.0.0': 354, '2.0.0': 181 };
 
 export const predictionService = {
   async generatePrediction(stormId: number, forecastHorizonHours = 24): Promise<JavaPredictionResponse> {
@@ -113,7 +130,6 @@ export const predictionService = {
       modelName: `${trackLabel} | ${intensityLabel}`,
       modelShortCode: latest.model_version ? `v${latest.model_version}` : 'ML',
       issueTime: latest.issued_at_utc,
-      ensembleSpreadKm: 0,
       intelligence: latest.intelligence
         ? {
             reliabilityTier: latest.intelligence.reliability_tier,
@@ -153,7 +169,7 @@ export const predictionService = {
           lon: latest.predicted_longitude,
           windSpeedKnots: windKts,
           centralPressureHpa: undefined,
-          uncertaintyRadiusKm: 0,
+          uncertaintyRadiusKm: HELD_OUT_TRACK_ERROR_KM[latest.model_version],
           intensityCategory: category,
           category,
           type: 'PREDICTED',
@@ -187,14 +203,12 @@ export const predictionService = {
           lat: previous.predicted_latitude,
           lon: previous.predicted_longitude,
           windSpeedKnots: previous.predicted_wind_speed_kts,
-          centralPressureHpa: 0,
           timestamp: previous.issued_at_utc,
         },
         updatedPrediction: {
           lat: latest.predicted_latitude,
           lon: latest.predicted_longitude,
           windSpeedKnots: latest.predicted_wind_speed_kts,
-          centralPressureHpa: 0,
           timestamp: latest.issued_at_utc,
         },
         trackShiftKm: cmp.track_shift_km ?? 0,
@@ -206,6 +220,19 @@ export const predictionService = {
         previousModelVersion: cmp.previous_model_version,
         currentModelVersion: cmp.current_model_version,
         limitations: cmp.limitations,
+        attribution: cmp.change_attribution
+          ? {
+              factors: cmp.change_attribution.factors.map((f) => ({
+                factor: f.factor,
+                label: f.label,
+                windChangeKts: f.wind_change_kts,
+                trackNorthKm: f.track_north_km,
+                trackEastKm: f.track_east_km,
+              })),
+              unattributedWindKts: cmp.change_attribution.unattributed_wind_kts,
+              imputedFactors: cmp.change_attribution.imputed_factors,
+            }
+          : undefined,
       },
     ];
   },

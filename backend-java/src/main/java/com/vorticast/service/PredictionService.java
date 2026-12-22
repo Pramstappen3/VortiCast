@@ -12,6 +12,7 @@ import com.vorticast.entity.Prediction;
 import com.vorticast.entity.Storm;
 import com.vorticast.exception.InsufficientObservationsException;
 import com.vorticast.exception.ResourceNotFoundException;
+import com.vorticast.exception.UnsupportedForecastHorizonException;
 import com.vorticast.repository.ObservationRepository;
 import com.vorticast.repository.PredictionRepository;
 import com.vorticast.repository.StormRepository;
@@ -19,6 +20,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -27,6 +29,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PredictionService {
+
+    /** The deployed models were trained only on 24-hour targets and ignore any other horizon. */
+    static final int SUPPORTED_HORIZON_HOURS = 24;
 
     private static final DateTimeFormatter SNAPSHOT_FMT =
         DateTimeFormatter.ofPattern("yyyyMMddHHmm").withZone(ZoneOffset.UTC);
@@ -53,6 +58,9 @@ public class PredictionService {
 
     @Transactional
     public PredictionResponseDto generatePrediction(PredictionRequestDto request) {
+        if (request.forecastHorizonHours() != SUPPORTED_HORIZON_HOURS) {
+            throw new UnsupportedForecastHorizonException(request.forecastHorizonHours(), SUPPORTED_HORIZON_HOURS);
+        }
         Integer stormId = Objects.requireNonNull(request.stormId());
         Storm storm = stormRepository.findById(stormId)
             .orElseThrow(() -> new ResourceNotFoundException("Storm", stormId));
@@ -90,7 +98,7 @@ public class PredictionService {
             storm.getId()
         );
 
-        Map<String, Object> evalMetadata = Map.of(
+        Map<String, Object> evalMetadata = new HashMap<>(Map.of(
             "features_snapshot", mlResult.featuresSnapshot() != null ? mlResult.featuresSnapshot() : Map.of(),
             "observations_count", observations.size(),
             "latest_observation_id", latestObs.getId(),
@@ -101,7 +109,11 @@ public class PredictionService {
             "missing_wind_count", intel.missingWindCount(),
             "missing_pressure_count", intel.missingPressureCount(),
             "warnings_count", intel.warnings().size()
-        );
+        ));
+        if (mlResult.factorContributions() != null) {
+            evalMetadata.put("factor_contributions", mlResult.factorContributions());
+            evalMetadata.put("imputed_inputs", mlResult.imputedInputs() != null ? mlResult.imputedInputs() : List.of());
+        }
 
         Prediction pred = new Prediction();
         pred.setStorm(storm);

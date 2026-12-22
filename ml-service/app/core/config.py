@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     PORT: int = 8001
     API_PREFIX: str = "/ml/v1"
 
-    VORTICAST_MODEL_VERSION: str = "1.0.0"
+    VORTICAST_MODEL_VERSION: str = "2.0.0"
 
     # Default to ../ml/saved_models relative to ml-service/, overridable via env
     MODEL_ARTIFACTS_DIR: str = str(Path(__file__).resolve().parents[2].parent / "ml" / "saved_models")
