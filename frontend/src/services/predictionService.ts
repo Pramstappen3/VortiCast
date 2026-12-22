@@ -70,6 +70,20 @@ export interface JavaPredictionComparisonResponse {
   evidence_completeness?: string;
   reason_codes?: string[];
   variables_changed: string[];
+  change_attribution?: {
+    method: string;
+    factors: Array<{
+      factor: string;
+      label: string;
+      previous_wind_kts: number;
+      current_wind_kts: number;
+      wind_change_kts: number;
+      track_north_km: number;
+      track_east_km: number;
+    }>;
+    unattributed_wind_kts: number;
+    imputed_factors: string[];
+  } | null;
   explanation_method: string;
   evidence: Array<{ metric: string; description: string }>;
   limitations: string[];
@@ -206,6 +220,19 @@ export const predictionService = {
         previousModelVersion: cmp.previous_model_version,
         currentModelVersion: cmp.current_model_version,
         limitations: cmp.limitations,
+        attribution: cmp.change_attribution
+          ? {
+              factors: cmp.change_attribution.factors.map((f) => ({
+                factor: f.factor,
+                label: f.label,
+                windChangeKts: f.wind_change_kts,
+                trackNorthKm: f.track_north_km,
+                trackEastKm: f.track_east_km,
+              })),
+              unattributedWindKts: cmp.change_attribution.unattributed_wind_kts,
+              imputedFactors: cmp.change_attribution.imputed_factors,
+            }
+          : undefined,
       },
     ];
   },

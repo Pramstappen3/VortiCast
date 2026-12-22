@@ -196,7 +196,7 @@ class PredictionIntelligenceTests {
             15.6, -99.8, 62.0, "knots", 24,
             "BaselineRidgeTrackModel", "1.0.0",
             "BaselineRidgeIntensityModel", "1.0.0",
-            Map.of("curr_lat", 14.5)
+            Map.of("curr_lat", 14.5), null, null
         ));
 
         mockMvc.perform(post("/api/v1/predictions")

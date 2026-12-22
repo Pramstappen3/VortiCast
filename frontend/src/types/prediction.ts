@@ -55,6 +55,20 @@ export interface PredictionRun {
   intelligence?: PredictionIntelligence;
 }
 
+export interface FactorChange {
+  factor: string;
+  label: string;
+  windChangeKts: number;
+  trackNorthKm: number;
+  trackEastKm: number;
+}
+
+export interface ChangeAttribution {
+  factors: FactorChange[];
+  unattributedWindKts: number;
+  imputedFactors: string[];
+}
+
 export interface PredictionUpdateDelta {
   id: string;
   cycloneId: string;
@@ -84,6 +98,7 @@ export interface PredictionUpdateDelta {
   previousModelVersion?: string | null;
   currentModelVersion?: string | null;
   limitations?: string[];
+  attribution?: ChangeAttribution;
   environmentalFactors?: {
     verticalWindShear?: string;
     seaSurfaceTemp?: string;

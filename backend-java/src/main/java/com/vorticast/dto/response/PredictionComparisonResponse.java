@@ -22,6 +22,7 @@ public record PredictionComparisonResponse(
     List<DetectedChangeItem> detectedChanges,
     List<String> variablesChanged,
     List<ChangedInputItem> changedInputs,
+    ChangeAttribution changeAttribution,
     String explanationMethod,
     List<EvidenceItem> evidence,
     List<String> limitations
@@ -41,6 +42,25 @@ public record PredictionComparisonResponse(
         Object currentValue,
         Object difference,
         String description
+    ) {}
+
+    /** Splits the change between two forecasts across model factors. Null when it cannot be computed. */
+    public record ChangeAttribution(
+        String method,
+        List<FactorChange> factors,
+        Double unattributedWindKts,
+        List<String> imputedFactors
+    ) {}
+
+    /** One factor's share of the change. Track values are kilometres north and east (negative: south, west). */
+    public record FactorChange(
+        String factor,
+        String label,
+        Double previousWindKts,
+        Double currentWindKts,
+        Double windChangeKts,
+        Double trackNorthKm,
+        Double trackEastKm
     ) {}
 
     public record EvidenceItem(

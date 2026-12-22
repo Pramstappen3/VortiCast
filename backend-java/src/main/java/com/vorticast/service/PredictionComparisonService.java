@@ -1,6 +1,7 @@
 package com.vorticast.service;
 
 import com.vorticast.dto.response.PredictionComparisonResponse;
+import com.vorticast.dto.response.PredictionComparisonResponse.ChangeAttribution;
 import com.vorticast.dto.response.PredictionComparisonResponse.ChangedInputItem;
 import com.vorticast.dto.response.PredictionComparisonResponse.DetectedChangeItem;
 import com.vorticast.dto.response.PredictionComparisonResponse.EvidenceItem;
@@ -15,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -215,6 +217,19 @@ public class PredictionComparisonService {
 
         String summary = buildSummary(trackShiftKm, windDeltaKts, snapshotChanged, modelChanged, hasCoords, hasWind);
         List<ChangedInputItem> changedInputs = extractChangedInputs(current, previous);
+        ChangeAttribution attribution = ChangeAttributionCalculator.calculate(current, previous);
+        if (attribution != null) {
+            limitations.add("Factor contributions show how the model used its inputs, not what physically caused the storm to change.");
+            if (!attribution.imputedFactors().isEmpty()) {
+                limitations.add("Default values replaced missing observations for: "
+                    + attribution.imputedFactors().stream().map(ChangeAttributionCalculator::label).collect(Collectors.joining(", "))
+                    + ". Their contributions may not reflect real changes.");
+            }
+        } else if (modelChanged) {
+            limitations.add("Factor contributions are not available because different models produced the two forecasts.");
+        } else {
+            limitations.add("Factor contributions are not available because they were not recorded for both forecasts.");
+        }
 
         if (current.getId() != null && previous.getId() != null) {
             PredictionExplanation explanation = new PredictionExplanation();
@@ -249,6 +264,7 @@ public class PredictionComparisonService {
             detectedChanges,
             variablesChanged,
             changedInputs,
+            attribution,
             "RULE_BASED_METRIC_DIFFERENCING_AND_PROVENANCE",
             evidence,
             limitations

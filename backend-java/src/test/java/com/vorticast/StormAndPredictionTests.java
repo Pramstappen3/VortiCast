@@ -97,7 +97,7 @@ class StormAndPredictionTests {
             16.95, -100.42, 82.3, "knots", 24,
             "BaselineRidgeTrackModel", "1.0.0",
             "BaselineRidgeIntensityModel", "1.0.0",
-            Map.of("curr_lat", 15.8, "curr_lon", -99.1)
+            Map.of("curr_lat", 15.8, "curr_lon", -99.1), null, null
         ));
 
         mockMvc.perform(post("/api/v1/predictions")
@@ -141,7 +141,7 @@ class StormAndPredictionTests {
             16.95, -100.42, 82.3, "knots", 24,
             "BaselineRidgeTrackModel", "1.0.0",
             "BaselineRidgeIntensityModel", "1.0.0",
-            Map.of("curr_lat", 15.8)
+            Map.of("curr_lat", 15.8), null, null
         ));
         mockMvc.perform(post("/api/v1/predictions")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -152,7 +152,7 @@ class StormAndPredictionTests {
             17.20, -100.80, 85.0, "knots", 24,
             "BaselineRidgeTrackModel", "2.0.0",
             "BaselineRidgeIntensityModel", "2.0.0",
-            Map.of("curr_lat", 15.8)
+            Map.of("curr_lat", 15.8), null, null
         ));
         String secondBody = mockMvc.perform(post("/api/v1/predictions")
                 .contentType(MediaType.APPLICATION_JSON)

@@ -100,9 +100,15 @@ Runs feature extraction and ML inference on chronological storm observations.
   "features_snapshot": {
     "curr_lat": 15.8,
     "curr_lon": -99.1
-  }
+  },
+  "factor_contributions": {
+    "current_wind": { "wind_kts": 70.1, "latitude_deg": 0.02, "longitude_deg": -0.01 }
+  },
+  "imputed_inputs": []
 }
 ```
+
+`factor_contributions` has one entry per factor (shortened here); each column adds up to the model's prediction. See `docs/prediction_explanations.md`.
 
 **Error Responses:**
 - `422 Unprocessable Entity`: Invalid coordinates, fewer than 2 observations, or invalid schema.

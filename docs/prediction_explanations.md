@@ -14,6 +14,14 @@
 | `NO_SIGNIFICANT_CHANGE` | Valid coords/wind present with no changes exceeding thresholds |
 | `INSUFFICIENT_COMPARISON_DATA` | Missing coordinates or wind speed on one or both predictions |
 
+## Factor Contributions
+`change_attribution` splits the change between two forecasts across seven factors: current wind, wind trend, central pressure, pressure trend, position, movement, and time of year.
+
+- The models are linear, so each contribution is exact. The ML service returns them as `factor_contributions` with every prediction, and the backend stores them in `evaluation_metadata`. The difference between two forecasts is each factor's share of the change.
+- `unattributed_wind_kts` is what rounding and the zero-wind limit leave over.
+- `imputed_factors` lists factors that relied on default values (35 kt, 1005 mb) because an observation was missing.
+- It is `null` when different models produced the two forecasts, or when either was made before contributions were recorded.
+
 ## Known Limitations
 - Missing historical `intensity_model_version` (`NULL`) is never treated as a model change.
 - Predictions with different forecast horizons are rejected with `400 INCOMPATIBLE_FORECAST_COMPARISON`.

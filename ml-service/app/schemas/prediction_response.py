@@ -16,6 +16,14 @@ class HealthResponse(BaseModel):
     intensity_model_version: str | None = None
 
 
+class FactorContribution(BaseModel):
+    """How much one factor contributed to each predicted value."""
+
+    wind_kts: float
+    latitude_deg: float
+    longitude_deg: float
+
+
 class PredictionResponse(BaseModel):
     """Response payload returned by ML inference."""
 
@@ -29,4 +37,11 @@ class PredictionResponse(BaseModel):
     intensity_model_name: str
     intensity_model_version: str
     features_snapshot: dict[str, float] = Field(..., description="Extracted feature dictionary used for inference")
+    factor_contributions: dict[str, FactorContribution] = Field(
+        ..., description="Exact contribution of each factor to the linear model output"
+    )
+    imputed_inputs: list[str] = Field(
+        default_factory=list,
+        description="Factors computed from default values because an observation was missing",
+    )
 

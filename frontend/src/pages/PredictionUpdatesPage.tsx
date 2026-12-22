@@ -26,7 +26,7 @@ export const PredictionUpdatesPage: React.FC<PredictionUpdatesPageProps> = ({ up
             <span>Operational Prediction Updates & Trajectory Shift Timeline</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Chronological audit log of forecast track revisions, intensity upgrades/downgrades, and meteorological causality.
+            Chronological audit log of forecast track revisions, intensity changes, and the model inputs behind them.
           </p>
         </div>
 
