@@ -1,6 +1,6 @@
 # VortiCast Standalone ML Service
 
-Stateless Python + FastAPI microservice for tropical cyclone track and intensity inference.
+Stateless Python + FastAPI microservice for tropical cyclone track and intensity inference, environmental feature extraction, and experimental satellite image classification.
 
 ## Running Locally
 
@@ -9,15 +9,23 @@ cd ml-service
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 cp .env.example .env
-.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
+.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8001 --env-file .env --reload
 ```
 
-> **Note:** `MODEL_ARTIFACTS_DIR` defaults to `../ml/saved_models` where trained `.joblib` artifacts exist.
+### Model Configuration
+- `MODEL_ARTIFACTS_DIR` defaults to `../ml/saved_models`. Model files are not in git, so copy that folder from a machine that has it.
+- `VORTICAST_MODEL_VERSION` selects the baseline models: `1.0.0` (default) or `2.0.0`. The files must match the SHA-256 values in `app/core/config.py`.
+- `SATELLITE_MODEL_PATH` points to the EfficientNetB0 checkpoint. It is not in `.env.example`; to use the same checkpoint as Docker Compose, add this to `.env`:
+  ```bash
+  SATELLITE_MODEL_PATH=../ml/saved_models/efficientnet_b0_finetuned/efficientnet_b0_best.pt
+  ```
+  This one is read directly from the process environment, which is why the command above passes `--env-file .env`.
 
 ### Running Tests
 
 ```bash
-ml-service/.venv/bin/python -m pytest ml-service/tests/ -v
+# from ml-service/
+.venv/bin/python -m pytest tests/ -v
 ```
 
 ---
@@ -33,14 +41,14 @@ Checks service readiness and model artifact availability.
   "status": "ok",
   "service": "VortiCast ML Service",
   "version": "1.0.0",
+  "configured_model_version": "1.0.0",
   "track_model_available": true,
   "intensity_model_available": true,
   "track_model_version": "1.0.0",
-  "intensity_model_version": "1.0.0",
-  "artifacts_dir": "/path/to/saved_models"
+  "intensity_model_version": "1.0.0"
 }
 ```
-*(Returns `"status": "degraded"` if either model artifact is missing.)*
+*(Returns `"status": "degraded"` if either baseline model is missing or fails verification. The satellite model is not covered by this check.)*
 
 ---
 
@@ -99,6 +107,40 @@ Runs feature extraction and ML inference on chronological storm observations.
 **Error Responses:**
 - `422 Unprocessable Entity`: Invalid coordinates, fewer than 2 observations, or invalid schema.
 - `503 Service Unavailable`: Model artifact missing or incompatible (`{"detail": {"error": "MODEL_NOT_AVAILABLE", ...}}`).
+
+---
+
+### 3. `POST /ml/v1/features/environmental`
+Builds structured environmental features from storm observations and their linked environmental data. See `app/schemas/environmental_feature_request.py` and `environmental_feature_response.py` for the full contract.
+
+---
+
+### 4. `POST /ml/v1/satellite/classify` (experimental)
+Estimates a T-number (`T1.5` to `T8`) from a PNG or JPEG image. The model is not validated for operational use.
+
+**Request Body:**
+```json
+{
+  "image_base64": "<base64-encoded PNG or JPEG>",
+  "filename": "upload.png"
+}
+```
+
+**Response (`200 OK`):**
+```json
+{
+  "predicted_t_number": "T4",
+  "confidence_score": 0.61,
+  "model_name": "efficientnet_b0",
+  "model_version": "1.0.0-finetuned"
+}
+```
+
+**Error Responses:**
+- `422 Unprocessable Entity`: Not a valid base64 PNG or JPEG (`INVALID_IMAGE`).
+- `503 Service Unavailable`: Checkpoint missing or unloadable (`SATELLITE_MODEL_NOT_TRAINED`).
+
+---
 
 **Timeout & Resilience Recommendations (Spring Boot):**
 - Configure connect timeout `<= 2s` and read timeout `<= 5s`.
