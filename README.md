@@ -237,6 +237,9 @@ Two versions exist. The ML service serves v2.0.0 unless `VORTICAST_MODEL_VERSION
 | :--- | ---: | ---: |
 | v1.0.0 | 353.93 km | 39.46 kt |
 | v2.0.0 (default) | 180.68 km | 12.78 kt |
+| v2.0.0 as served, with gaps filled | 180.6 km | 11.41 kt |
+
+IBTrACS often has no wind or pressure on every second row. When serving forecasts, the ML service fills gaps in the last two rows from readings within 24 hours (`ml-service/app/ml/gap_filling.py`). The training and evaluation scripts do not, so they reproduce the first two rows. When the latest wind is missing, gap filling cuts wind MAE from 24.0 to 10.8 kt (73 held-out samples).
 
 > **24-hour forecasts only.** Both versions ignore the requested horizon, so the API rejects anything other than 24 with `UNSUPPORTED_FORECAST_HORIZON` (400) until a model is trained for other horizons.
 

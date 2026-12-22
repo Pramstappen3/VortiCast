@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +23,8 @@ public class PredictionIntelligenceService {
 
     static final double STALE_GAP_HOURS = 24.0;
     static final double IRREGULAR_GAP_HOURS = 12.0;
+    /** The ML service fills gaps from readings up to this old, then falls back to fixed defaults. */
+    static final double MAX_READING_AGE_HOURS = 24.0;
 
     private static final List<String> STANDARD_LIMITATIONS = List.of(
         "Reliability tier is a deterministic heuristic based on input completeness, history depth, horizon, and provenance—NOT a statistically calibrated probability.",
@@ -126,6 +129,24 @@ public class PredictionIntelligenceService {
                 "Input sequence has " + missingWind + " missing wind and " + missingPressure + " missing pressure measurement(s)."
             ));
             score -= 0.15;
+        }
+
+        if (obsCount >= 2 && !hasRecentReading(observations, Observation::getWindSpeedKts)) {
+            warnings.add(new PredictionWarning(
+                "NO_RECENT_WIND_READING",
+                "HIGH",
+                "No wind reading in the last " + (int) MAX_READING_AGE_HOURS
+                    + " hours; the forecast assumes 35 kt and may be far from the real intensity."
+            ));
+            score -= 0.40;
+        }
+        if (obsCount >= 2 && !hasRecentReading(observations, Observation::getCentralPressureMb)) {
+            warnings.add(new PredictionWarning(
+                "NO_RECENT_PRESSURE_READING",
+                "MEDIUM",
+                "No pressure reading in the last " + (int) MAX_READING_AGE_HOURS + " hours; the forecast assumes 1005 mb."
+            ));
+            score -= 0.10;
         }
 
         if (invalidMeasurements > 0) {
@@ -248,6 +269,12 @@ public class PredictionIntelligenceService {
             stormId
         );
         return PredictionResponseDto.from(pred, intel);
+    }
+
+    private static boolean hasRecentReading(List<Observation> observations, Function<Observation, Double> reading) {
+        Instant cutoff = observations.getLast().getTimestampUtc().minus(Duration.ofHours((long) MAX_READING_AGE_HOURS));
+        return observations.stream()
+            .anyMatch(o -> reading.apply(o) != null && !o.getTimestampUtc().isBefore(cutoff));
     }
 
     private static boolean isNonBlank(String s) {

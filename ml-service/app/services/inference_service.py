@@ -2,6 +2,7 @@
 
 from app.ml.contributions import compute_factor_contributions
 from app.ml.features import extract_features_from_sequence, find_imputed_inputs
+from app.ml.gap_filling import fill_missing_readings
 from app.schemas.prediction_request import PredictionRequest
 from app.schemas.prediction_response import PredictionResponse
 from app.services.model_loader import ModelLoader
@@ -14,7 +15,7 @@ class InferenceService:
         self.loader = model_loader or ModelLoader()
 
     def predict(self, request: PredictionRequest) -> PredictionResponse:
-        obs_dicts = [obs.model_dump() for obs in request.observations]
+        obs_dicts = fill_missing_readings([obs.model_dump() for obs in request.observations])
         features = extract_features_from_sequence(
             obs_dicts,
             forecast_horizon_hours=request.forecast_horizon_hours,

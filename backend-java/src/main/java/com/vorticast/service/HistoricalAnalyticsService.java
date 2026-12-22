@@ -70,6 +70,11 @@ public class HistoricalAnalyticsService {
         Double avgWind = (row != null && row.length > 4 && row[4] instanceof Number n4) ? round1(n4.doubleValue())
                 : null;
 
+        String maxWindStorm = observationRepository.findFirstByWindSpeedKtsIsNotNullOrderByWindSpeedKtsDescIdAsc()
+                .map(Observation::getStorm)
+                .map(s -> s.getName() != null ? s.getName() : s.getExternalId())
+                .orElse(null);
+
         return new AnalyticsOverviewResponse(
                 totalStorms,
                 totalObservations,
@@ -77,6 +82,7 @@ public class HistoricalAnalyticsService {
                 firstObs,
                 lastObs,
                 maxWind,
+                maxWindStorm,
                 minWind,
                 avgWind,
                 "knots",

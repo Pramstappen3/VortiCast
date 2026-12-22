@@ -10,6 +10,7 @@ public record AnalyticsOverviewResponse(
     Instant firstObservationUtc,
     Instant lastObservationUtc,
     Double maxRecordedWindKts,
+    String maxRecordedWindStorm,
     Double minRecordedWindKts,
     Double avgRecordedWindKts,
     String windSpeedUnit,

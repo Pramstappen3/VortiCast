@@ -19,7 +19,7 @@
 
 - The models are linear, so each contribution is exact. The ML service returns them as `factor_contributions` with every prediction, and the backend stores them in `evaluation_metadata`. The difference between two forecasts is each factor's share of the change.
 - `unattributed_wind_kts` is what rounding and the zero-wind limit leave over.
-- `imputed_factors` lists factors that relied on default values (35 kt, 1005 mb) because an observation was missing.
+- `imputed_factors` lists factors that relied on default values (35 kt, 1005 mb) because there was no reading within 24 hours. Shorter gaps are filled from nearby readings and are not listed.
 - It is `null` when different models produced the two forecasts, or when either was made before contributions were recorded.
 
 ## Known Limitations
