@@ -39,6 +39,9 @@ ENV/
 # Java / Maven
 backend-java/target/
 
+# User-uploaded satellite images (runtime data, not source)
+backend-java/uploads/
+
 # Databases & Dumps
 *.db
 *.sqlite

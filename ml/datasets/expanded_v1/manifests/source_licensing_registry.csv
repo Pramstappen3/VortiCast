@@ -1,0 +1,5 @@
+source_institution,satellite_missions,access_requirement,license,notes
+MOSDAC (ISRO),INSAT-3D/3DR/3DS,Free registered account,ISRO/MOSDAC terms,North Indian Ocean cyclone IR/VIS
+IMD Archives,Cyclone eAtlas / RSMC New Delhi,Public reports (manual review),Government of India open data,3-min sustained winds; requires documented conversion
+NOAA Archives,GOES-16/18 & HURSAT-B1,Public archive (tar/netCDF selection),Public Domain,Atlantic & East Pacific; IBTrACS IDs
+NASA Earthdata,MODIS/VIIRS/GPM,Free Earthdata Login,NASA open data,High-res visible/IR imagery
