@@ -60,6 +60,8 @@ services:
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
     ports:
       - "8000:8000"
+    volumes:
+      - satellite_uploads:/app/uploads
 
   frontend:
     build:
@@ -77,3 +79,4 @@ services:
 
 volumes:
   postgres_data:
+  satellite_uploads:
