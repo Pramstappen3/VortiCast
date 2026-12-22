@@ -14,7 +14,7 @@ cp .env.example .env
 
 ### Model Configuration
 - `MODEL_ARTIFACTS_DIR` defaults to `../ml/saved_models`. Model files are not in git, so copy that folder from a machine that has it.
-- `VORTICAST_MODEL_VERSION` selects the baseline models: `1.0.0` (default) or `2.0.0`. The files must match the SHA-256 values in `app/core/config.py`.
+- `VORTICAST_MODEL_VERSION` selects the baseline models: `2.0.0` (default) or `1.0.0`. v2 always predicts 24 hours ahead, whatever horizon is requested. The files must match the SHA-256 values in `app/core/config.py`.
 - `SATELLITE_MODEL_PATH` points to the EfficientNetB0 checkpoint. It is not in `.env.example`; to use the same checkpoint as Docker Compose, add this to `.env`:
   ```bash
   SATELLITE_MODEL_PATH=../ml/saved_models/efficientnet_b0_finetuned/efficientnet_b0_best.pt
@@ -41,11 +41,11 @@ Checks service readiness and model artifact availability.
   "status": "ok",
   "service": "VortiCast ML Service",
   "version": "1.0.0",
-  "configured_model_version": "1.0.0",
+  "configured_model_version": "2.0.0",
   "track_model_available": true,
   "intensity_model_available": true,
-  "track_model_version": "1.0.0",
-  "intensity_model_version": "1.0.0"
+  "track_model_version": "2.0.0",
+  "intensity_model_version": "2.0.0"
 }
 ```
 *(Returns `"status": "degraded"` if either baseline model is missing or fails verification. The satellite model is not covered by this check.)*
@@ -94,9 +94,9 @@ Runs feature extraction and ML inference on chronological storm observations.
   "wind_speed_unit": "knots",
   "forecast_horizon_hours": 24,
   "track_model_name": "BaselineRidgeTrackModel",
-  "track_model_version": "1.0.0",
+  "track_model_version": "2.0.0",
   "intensity_model_name": "BaselineRidgeIntensityModel",
-  "intensity_model_version": "1.0.0",
+  "intensity_model_version": "2.0.0",
   "features_snapshot": {
     "curr_lat": 15.8,
     "curr_lon": -99.1

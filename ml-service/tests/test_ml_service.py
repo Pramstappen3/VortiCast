@@ -42,9 +42,9 @@ def client() -> TestClient:
     return TestClient(app)
 
 
-def test_default_config_selects_v1():
+def test_default_config_selects_v2():
     cfg = Settings()
-    assert cfg.VORTICAST_MODEL_VERSION == "1.0.0"
+    assert cfg.VORTICAST_MODEL_VERSION == "2.0.0"
 
 
 def test_unsupported_model_version_raises_clear_error():

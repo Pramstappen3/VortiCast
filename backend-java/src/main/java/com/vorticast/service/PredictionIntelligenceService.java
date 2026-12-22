@@ -25,7 +25,7 @@ public class PredictionIntelligenceService {
 
     private static final List<String> STANDARD_LIMITATIONS = List.of(
         "Reliability tier is a deterministic heuristic based on input completeness, history depth, horizon, and provenance—NOT a statistically calibrated probability.",
-        "Production track and intensity models (v1.0.0) do not currently ingest environmental SST/TCHP features.",
+        "Production track and intensity models do not currently ingest environmental SST/TCHP features.",
         "VortiCast is a research prototype and must not be used for operational life-safety decisions."
     );
 

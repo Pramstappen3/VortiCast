@@ -13,7 +13,7 @@ Copy the template and set your values:
 ```bash
 cp .env.example .env
 ```
-Spring Boot does not read `.env` by itself. Export it into your shell before starting the backend, as shown below.
+The backend loads `.env` when started from `backend-java/`. Write values without quotes. Real environment variables take precedence, and tests ignore the file.
 
 Key environment variables:
 - `PORT` (default `8000`)
@@ -22,12 +22,11 @@ Key environment variables:
 - `ML_SERVICE_CONNECT_TIMEOUT_MS` (default `2000`), `ML_SERVICE_READ_TIMEOUT_MS` (default `5000`)
 - `ALLOWED_ORIGINS`: comma-separated CORS origins
 - `VORTICAST_INTERNAL_IMPORT_TOKEN`: enables the token-protected `/api/v1/internal/**` endpoints and evaluation report import. They stay disabled while it is empty.
-- `VORTICAST_AUTH_ADMIN_USERNAME`, `VORTICAST_AUTH_ADMIN_PASSWORD`: create the first administrator on startup. An existing account with that username is left unchanged. Add these yourself; they are not in `.env.example`.
+- `VORTICAST_AUTH_ADMIN_USERNAME`, `VORTICAST_AUTH_ADMIN_PASSWORD`: create the first administrator on startup. An existing account with that username is left unchanged.
 
 ## Running Locally
 ```bash
 cd backend-java
-set -a; source .env; set +a
 mvn spring-boot:run
 ```
 Flyway applies the migrations in `src/main/resources/db/migration/` (V1–V9) on startup.

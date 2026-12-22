@@ -107,7 +107,7 @@ VortiCast/
    cd backend-java
    cp .env.example .env
    ```
-   Spring Boot does not read `.env` by itself, so export it into your shell before running the backend (Section 4).
+   The backend loads this file when started from `backend-java/`. Write values without quotes; real environment variables take precedence.
 2. Start PostgreSQL 16 from the repository root (`docker compose up -d db`). Flyway applies migrations V1–V9 on startup.
 3. Run the test suite (uses in-memory H2, so PostgreSQL is not needed):
    ```bash
@@ -171,7 +171,7 @@ docker compose up -d --build
 ```
 Optional values in the root `.env`:
 - `VORTICAST_AUTH_ADMIN_USERNAME` and `VORTICAST_AUTH_ADMIN_PASSWORD` create the first administrator on startup.
-- `VORTICAST_INTERNAL_IMPORT_TOKEN` enables ingestion. It is not in the root template, so add it yourself.
+- `VORTICAST_INTERNAL_IMPORT_TOKEN` enables ingestion.
 
 The compose file starts PostgreSQL, the ML service, the Java backend, and the frontend. It mounts `ml/saved_models/` read-only into the ML service.
 
@@ -179,7 +179,6 @@ The compose file starts PostgreSQL, the ML service, the Java backend, and the fr
 Start the Java backend (port 8000):
 ```bash
 cd backend-java
-set -a; source .env; set +a
 mvn spring-boot:run
 ```
 Start the ML service (port 8001) in a separate terminal, from `ml-service/`:
@@ -232,12 +231,14 @@ The raw and processed CSVs under `ml/data/` are not in git, so a fresh clone mus
 ## 6. Training & Evaluating Models
 
 ### Baseline Track & Intensity Models
-Two versions exist. The ML service serves v1.0.0 unless `VORTICAST_MODEL_VERSION=2.0.0` is set. Both were evaluated on the same 124 held-out storms at a 24-hour horizon:
+Two versions exist. The ML service serves v2.0.0 unless `VORTICAST_MODEL_VERSION=1.0.0` is set. Both were evaluated on the same 124 held-out storms at a 24-hour horizon:
 
 | Version | Mean track error | Wind MAE |
 | :--- | ---: | ---: |
-| v1.0.0 (default) | 353.93 km | 39.46 kt |
-| v2.0.0 | 180.68 km | 12.78 kt |
+| v1.0.0 | 353.93 km | 39.46 kt |
+| v2.0.0 (default) | 180.68 km | 12.78 kt |
+
+> **24-hour forecasts only.** v2 was trained only on 24-hour targets and ignores the requested horizon. The API accepts 1 to 120 hours, but other values return the same 24-hour forecast with a different label.
 
 Train v2 (this overwrites the v2 files in `ml/saved_models/`):
 ```bash
@@ -290,7 +291,7 @@ Response:
   "predicted_wind_speed_kts": 82.3,
   "wind_speed_unit": "knots",
   "model_name": "BaselineRidgeTrackModel",
-  "model_version": "1.0.0",
+  "model_version": "2.0.0",
   "input_snapshot_id": "2023297N10087_obs11_202310250600",
   "status": "completed"
 }
@@ -365,7 +366,6 @@ python -m pytest tests/ -v
 cd ml
 python -m pytest tests/ -v
 ```
-Both Python suites need `torch` and `torchvision`. They are in `ml-service/requirements.txt` but not in `ml/requirements.txt`, so install them separately in the `ml/` environment.
 
 ### Frontend Type-Checking & Production Build
 ```bash
@@ -404,4 +404,4 @@ Test counts change as the suites grow, so check each run's output rather than th
 - **Error: `InsufficientObservationsException` (400 Bad Request)**:
   A storm must have at least 2 chronological observations in PostgreSQL to extract movement dynamics and speed.
 - **PostgreSQL Connection Error**:
-  Verify the `db` service is running (`docker compose up -d db`) and `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` are exported to the backend's environment (Section 4).
+  Verify the `db` service is running (`docker compose up -d db`) and `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` are set in `backend-java/.env`, and that you started the backend from `backend-java/`.

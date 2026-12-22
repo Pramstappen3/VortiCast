@@ -26,7 +26,7 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: 8001
-      VORTICAST_MODEL_VERSION: ${VORTICAST_MODEL_VERSION:-1.0.0}
+      VORTICAST_MODEL_VERSION: ${VORTICAST_MODEL_VERSION:-2.0.0}
       MODEL_ARTIFACTS_DIR: /app/saved_models
       SATELLITE_MODEL_PATH: /app/saved_models/efficientnet_b0_finetuned/efficientnet_b0_best.pt
     ports:

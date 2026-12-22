@@ -10,7 +10,7 @@
   "early_stopping_patience": 6,
   "random_seed": 42,
   "use_pretrained": true,
-  "allow_weight_download": false,
+  "allow_weight_download": true,
   "pretrained_weights_path": null,
   "freeze_backbone": true,
   "imbalance_strategy": "weighted_loss",

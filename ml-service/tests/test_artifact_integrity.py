@@ -11,8 +11,8 @@ from app.services.model_loader import ModelLoader, ModelNotAvailableError
 REAL_ARTIFACTS_DIR = Path(__file__).resolve().parents[2] / "ml" / "saved_models"
 
 
-def test_production_default_remains_v1() -> None:
-    assert settings.VORTICAST_MODEL_VERSION == "1.0.0"
+def test_production_default_is_v2() -> None:
+    assert settings.VORTICAST_MODEL_VERSION == "2.0.0"
 
 
 def test_checksum_verification_passes_and_rejects_mismatch(tmp_path: Path) -> None:

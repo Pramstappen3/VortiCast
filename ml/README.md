@@ -96,12 +96,11 @@ With the virtual environment activated, install all required dependencies:
 ```bash
 pip install --upgrade pip
 pip install -r requirements.txt
-pip install torch torchvision   # needed for EfficientNetB0 and its tests; not in requirements.txt
 ```
 
 ### Essential Installed Libraries:
 - **Data Manipulation & Analysis:** `numpy`, `pandas`, `scipy`
-- **Machine Learning:** `scikit-learn`, `joblib`, plus `torch` and `torchvision` (installed separately)
+- **Machine Learning:** `scikit-learn`, `joblib`, `torch`, `torchvision`
 - **Meteorological & Scientific Formats:** `xarray`, `netCDF4`, `h5py`
 - **Visualization:** `matplotlib`, `seaborn`
 - **Interactive Prototyping:** `jupyter`, `notebook`
@@ -205,10 +204,10 @@ python src/evaluation/compare_v1_v2.py
 ### EfficientNetB0 satellite classifier (experimental)
 Run from the **repository root**, because the config uses paths relative to it:
 ```bash
-PYTHONPATH=ml ml/.venv/bin/python ml/scripts/train_efficientnet_b0.py --config ml/configs/efficientnet_b0.json
+ml/.venv/bin/python ml/scripts/train_efficientnet_b0.py --config ml/configs/efficientnet_b0.json
 ```
 Before running it:
-- The committed config asks for pretrained weights but disables downloading them. Set `allow_weight_download` to `true`, or point `pretrained_weights_path` at a local file, or training stops with an error.
+- The first run downloads ImageNet weights (about 21 MB) from PyTorch. To work offline, set `pretrained_weights_path` to a local file.
 - It writes to `ml/saved_models/efficientnet_b0/` and will replace the baseline checkpoint there. Change `checkpoint_dir` to keep it.
 - The satellite images are not in git, so they must be present in `ml/datasets/processed/satellite/`.
 
