@@ -16,6 +16,7 @@ import { PredictionRun } from '../../types/prediction';
 import { Card, CardHeader, CardContent } from '../ui/Card';
 import { Wind, Gauge } from 'lucide-react';
 import { formatIsoDate } from '../../utils/formatters';
+import { theme } from '../../config/theme';
 
 interface CycloneAnalysisChartsProps {
   cyclone: Cyclone | null;
@@ -104,17 +105,17 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
               <AreaChart data={combinedTimelineData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="observedWindGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.4}/>
-                    <stop offset="95%" stopColor="#F59E0B" stopOpacity={0.0}/>
+                    <stop offset="5%" stopColor={theme.observed} stopOpacity={0.4}/>
+                    <stop offset="95%" stopColor={theme.observed} stopOpacity={0.0}/>
                   </linearGradient>
                   <linearGradient id="predictedWindGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#22D3EE" stopOpacity={0.4}/>
-                    <stop offset="95%" stopColor="#22D3EE" stopOpacity={0.0}/>
+                    <stop offset="5%" stopColor={theme.forecast} stopOpacity={0.4}/>
+                    <stop offset="95%" stopColor={theme.forecast} stopOpacity={0.0}/>
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
-                <XAxis dataKey="epoch" stroke="#64748B" fontSize={10} tickLine={false} />
-                <YAxis stroke="#64748B" fontSize={10} domain={['dataMin - 10', 'dataMax + 15']} />
+                <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} />
+                <XAxis dataKey="epoch" stroke={theme.ink} fontSize={10} tickLine={false} />
+                <YAxis stroke={theme.ink} fontSize={10} domain={['dataMin - 10', 'dataMax + 15']} />
                 <Tooltip content={<CustomChartTooltip />} />
                 <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '10px' }} />
                 <Area 
@@ -122,7 +123,7 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
                   dataKey="observedWind" 
                   connectNulls
                   name="Observed History" 
-                  stroke="#F59E0B"
+                  stroke={theme.observed}
                   strokeWidth={2}
                   fillOpacity={1}
                   fill="url(#observedWindGrad)"
@@ -134,7 +135,7 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
                     dataKey="predictedWind"
                     connectNulls
                     name="AI Forecast"
-                    stroke="#22D3EE"
+                    stroke={theme.forecast}
                     strokeWidth={2}
                     strokeDasharray="4 4"
                     fillOpacity={1}
@@ -159,9 +160,9 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={combinedTimelineData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
-                <XAxis dataKey="epoch" stroke="#64748B" fontSize={10} tickLine={false} />
-                <YAxis stroke="#64748B" fontSize={10} domain={['dataMin - 10', 'dataMax + 10']} reversed />
+                <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} />
+                <XAxis dataKey="epoch" stroke={theme.ink} fontSize={10} tickLine={false} />
+                <YAxis stroke={theme.ink} fontSize={10} domain={['dataMin - 10', 'dataMax + 10']} reversed />
                 <Tooltip content={<CustomChartTooltip />} />
                 <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '10px' }} />
                 <Line 
@@ -169,9 +170,9 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
                   dataKey="observedPressure" 
                   connectNulls
                   name="Observed Pressure" 
-                  stroke="#FBBF24" 
+                  stroke={theme.pressure}
                   strokeWidth={2}
-                  dot={{ r: 3, fill: '#0B1220' }}
+                  dot={{ r: 3, fill: theme.sheet }}
                   unit="hPa"
                 />
                 {prediction?.points.some((p) => p.centralPressureHpa !== undefined) && (
@@ -180,10 +181,10 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
                     dataKey="predictedPressure" 
                     connectNulls
                     name="Forecast Pressure" 
-                    stroke="#38BDF8" 
+                    stroke={theme.forecastPressure}
                     strokeWidth={2}
                     strokeDasharray="5 5"
-                    dot={{ r: 3, fill: '#0B1220' }}
+                    dot={{ r: 3, fill: theme.sheet }}
                     unit="hPa"
                   />
                 )}

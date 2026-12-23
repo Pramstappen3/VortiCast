@@ -24,6 +24,7 @@ import {
   validateGibsSelection,
 } from '../../config/gibsLayers';
 import { AlertTriangle, Satellite, Loader2, SlidersHorizontal } from 'lucide-react';
+import { theme } from '../../config/theme';
 
 interface CycloneMapProps {
   cyclones: Cyclone[];
@@ -45,12 +46,12 @@ const RecenterMap: React.FC<{ center: [number, number]; zoom?: number }> = ({ ce
 
 // Custom SVG icon generator for storm center
 const createStormIcon = (category: string, isSelected: boolean) => {
-  let color = '#22D3EE'; // default cyan
-  if (category.includes('Super')) color = '#C084FC'; // purple
-  else if (category.includes('Extremely')) color = '#F43F5E'; // rose
-  else if (category.includes('Very')) color = '#FB923C'; // orange
-  else if (category.includes('Severe')) color = '#FBBF24'; // amber
-  else if (category.includes('Cyclonic Storm')) color = '#34D399'; // emerald
+  let color: string = theme.storm.weaker;
+  if (category.includes('Super')) color = theme.storm.super;
+  else if (category.includes('Extremely')) color = theme.storm.extremelySevere;
+  else if (category.includes('Very')) color = theme.storm.verySevere;
+  else if (category.includes('Severe')) color = theme.storm.severe;
+  else if (category.includes('Cyclonic Storm')) color = theme.storm.cyclonicStorm;
 
   const size = isSelected ? 36 : 28;
   const pulseSize = isSelected ? 48 : 36;
@@ -60,7 +61,7 @@ const createStormIcon = (category: string, isSelected: boolean) => {
     html: `
       <div style="position: relative; width: ${pulseSize}px; height: ${pulseSize}px; display: flex; align-items: center; justify-content: center;">
         <div style="position: absolute; width: 100%; height: 100%; border-radius: 50%; background: ${color}; opacity: 0.25; animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;"></div>
-        <div style="width: ${size}px; height: ${size}px; border-radius: 50%; background: #0B1220; border: 2.5px solid ${color}; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 12px ${color}80; color: ${color}; font-weight: bold; font-size: 11px;">
+        <div style="width: ${size}px; height: ${size}px; border-radius: 50%; background: ${theme.sheet}; border: 2.5px solid ${color}; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 10px ${color}66; color: ${color}; font-weight: bold; font-size: 11px;">
           🌀
         </div>
       </div>
@@ -383,7 +384,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
         className="w-full h-full"
       >
         <RecenterMap center={defaultCenter} zoom={selectedCyclone ? 5 : 4} />
-        <TileLayer url={tileUrl} attribution={tileAttribution} maxZoom={18} zIndex={1} />
+        <TileLayer url={tileUrl} attribution={tileAttribution} maxZoom={18} zIndex={1} className="basemap" />
         {satelliteEnabled &&
           activeGibsLayer?.live?.map(
             (s) =>
@@ -430,7 +431,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
         {showHistoricalTrack && historicalCoords.length > 1 && (
           <Polyline
             positions={historicalCoords}
-            pathOptions={{ color: '#F59E0B', weight: 2.5, opacity: 0.8 }}
+            pathOptions={{ color: theme.observed, weight: 2.5, opacity: 0.8 }}
           />
         )}
 
@@ -442,8 +443,8 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
               center={[pt.lat, trackLon(pt.lon)]}
               radius={4}
               pathOptions={{
-                color: '#F59E0B',
-                fillColor: '#0B1220',
+                color: theme.observed,
+                fillColor: theme.sheet,
                 fillOpacity: 1,
                 weight: 2,
               }}
@@ -464,7 +465,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
           <Polyline
             positions={forecastCoords}
             pathOptions={{
-              color: '#22D3EE',
+              color: theme.forecast,
               weight: 3,
               dashArray: '6, 8',
               opacity: 0.9,
@@ -480,8 +481,8 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
               center={[fp.lat, trackLon(fp.lon)]}
               radius={(fp.uncertaintyRadiusKm ?? 0) * 1000}
               pathOptions={{
-                color: '#0891B2',
-                fillColor: '#22D3EE',
+                color: theme.forecast,
+                fillColor: theme.forecast,
                 fillOpacity: 0.08,
                 weight: 1,
                 dashArray: '4, 4',
@@ -496,8 +497,8 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
             center={[fp.lat, trackLon(fp.lon)]}
             radius={5}
             pathOptions={{
-              color: '#22D3EE',
-              fillColor: '#111C2E',
+              color: theme.forecast,
+              fillColor: theme.sheet,
               fillOpacity: 1,
               weight: 2,
             }}
@@ -555,7 +556,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
                 <div className="p-3 bg-navy-900 text-slate-100 min-w-[210px]">
                   <div className="flex items-center justify-between border-b border-slate-700/70 pb-1.5 mb-2">
                     <div>
-                      <h4 className="font-bold text-sm tracking-wide text-white">{cyclone.name}</h4>
+                      <h4 className="font-bold text-sm tracking-wide text-slate-100">{cyclone.name}</h4>
                       <p className="text-[10px] font-mono text-slate-400">{cyclone.code}</p>
                     </div>
                     <span className={`text-[10px] px-2 py-0.5 rounded border font-semibold ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border}`}>

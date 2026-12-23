@@ -33,7 +33,7 @@ export const CardHeader: React.FC<{
   icon?: React.ReactNode;
   className?: string;
 }> = ({ title, subtitle, action, icon, className }) => (
-  <div className={cn('flex items-center justify-between border-b border-slate-800/70 px-5 py-4', className)}>
+  <div className={cn('flex items-center justify-between gap-3 border-b border-slate-800/70 px-5 py-4', className)}>
     <div className="flex items-center gap-3">
       {icon && <div className="text-cyan-400 flex items-center justify-center">{icon}</div>}
       <div>

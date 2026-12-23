@@ -8,6 +8,7 @@ import { cycloneService } from '../services/cycloneService';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { AlertCircle, BarChart2, LineChart } from 'lucide-react';
 import { formatWindSpeed, formatPressure, formatIsoDate } from '../utils/formatters';
+import { theme } from '../config/theme';
 
 interface CycloneAnalysisPageProps {
   cyclones: Cyclone[];
@@ -142,11 +143,11 @@ export const CycloneAnalysisPage: React.FC<CycloneAnalysisPageProps> = ({
           <CardContent className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={frequency.by_month}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="month_label" stroke="#94a3b8" fontSize={11} />
-                <YAxis stroke="#94a3b8" fontSize={11} allowDecimals={false} />
-                <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', fontSize: '12px' }} />
-                <Bar dataKey="cyclone_count" name="Cyclones" fill="#22d3ee" radius={[4, 4, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} />
+                <XAxis dataKey="month_label" stroke={theme.ink} fontSize={11} />
+                <YAxis stroke={theme.ink} fontSize={11} allowDecimals={false} />
+                <Tooltip contentStyle={{ backgroundColor: theme.sheet, borderColor: theme.sheetBorder, fontSize: '12px' }} />
+                <Bar dataKey="cyclone_count" name="Cyclones" fill={theme.forecast} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>

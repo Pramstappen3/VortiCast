@@ -22,7 +22,7 @@ export const Layout: React.FC<LayoutProps> = ({
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-navy-950 text-slate-100 font-sans">
+    <div className="flex min-h-screen control-room bg-navy-950 text-slate-100 font-sans">
       {/* Sidebar */}
       <Sidebar
         isOpen={mobileSidebarOpen}

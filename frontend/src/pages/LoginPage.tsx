@@ -28,7 +28,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onAuthenticated }) => {
   };
 
   return (
-    <div className="min-h-screen bg-navy-950 flex items-center justify-center p-4">
+    <div className="min-h-screen control-room bg-navy-950 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-navy-900 border border-slate-800 rounded-xl p-6 space-y-6 shadow-xl">
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
