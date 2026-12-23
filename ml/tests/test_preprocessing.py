@@ -37,3 +37,25 @@ def test_clean_ibtracs_handles_invalid_duplicates_missing_and_sorting(tmp_path: 
     assert rows[1]["WMO_WIND"] == ""  # missing wind preserved as empty, never 0
     assert rows[2]["ISO_TIME"] == "2023-10-01T12:00:00Z"
 
+
+def test_blank_official_wind_uses_only_observed_us_readings(tmp_path: Path):
+    raw_csv, clean_csv = tmp_path / "raw.csv", tmp_path / "clean.csv"
+    raw_csv.write_text(
+        "SID,NAME,BASIN,ISO_TIME,LAT,LON,WMO_WIND,WMO_PRES,IFLAG,USA_WIND,USA_PRES\n"
+        "S1,A,WP,2023-10-01 00:00:00,15.0,178.0, , ,O_____________,65,980\n"
+        "S1,A,WP,2023-10-01 03:00:00,15.1,179.0, , ,P_____________,68,978\n"
+        "S1,A,WP,2023-10-01 06:00:00,15.2,181.5,60,985,O_____________,70,975\n",
+        encoding="utf-8",
+    )
+
+    summary = clean_ibtracs_csv(raw_csv, clean_csv)
+    with clean_csv.open("r", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+
+    assert [(r["WMO_WIND"], r["WMO_PRES"], r["WIND_SOURCE"]) for r in rows] == [
+        ("65.0", "980.0", "USA"),
+        ("", "", ""),  # interpolated between its neighbours, so not a reading
+        ("60.0", "985.0", "WMO"),
+    ]
+    assert summary["wind_rows_from_usa"] == 1
+    assert float(rows[2]["LON"]) == -178.5  # wrapped across the date line instead of dropped
