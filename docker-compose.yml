@@ -65,6 +65,21 @@ services:
     volumes:
       - satellite_uploads:/app/uploads
 
+  live-feed:
+    build:
+      context: ./ml
+      dockerfile: Dockerfile.live-feed
+    container_name: vorticast-live-feed
+    restart: unless-stopped
+    depends_on:
+      - backend-java
+    environment:
+      VORTICAST_API_URL: http://backend-java:8000/api/v1
+      VORTICAST_INTERNAL_IMPORT_TOKEN: ${VORTICAST_INTERNAL_IMPORT_TOKEN:?VORTICAST_INTERNAL_IMPORT_TOKEN must be set in .env}
+      # How often to look for new storm positions and images, and how far back to look.
+      LIVE_FEED_INTERVAL_MINUTES: ${LIVE_FEED_INTERVAL_MINUTES:-30}
+      LIVE_FEED_MAX_AGE_DAYS: ${LIVE_FEED_MAX_AGE_DAYS:-5}
+
   frontend:
     build:
       context: ./frontend

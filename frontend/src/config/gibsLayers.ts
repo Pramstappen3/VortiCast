@@ -1,3 +1,9 @@
+export interface LiveSatellite {
+  id: string; // NASA GIBS layer
+  name: string;
+  centerLon: number;
+}
+
 export interface GibsLayerConfig {
   id: string;
   label: string;
@@ -7,6 +13,7 @@ export interface GibsLayerConfig {
   tileMatrixSet: string;
   maxNativeZoom: number;
   startDate: string; // YYYY-MM-DD (inclusive)
+  live?: LiveSatellite[]; // Set for layers that show the newest image instead of a chosen day
   attribution: string;
 }
 
@@ -14,7 +21,36 @@ export const GIBS_BASE_URL = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best
 export const GIBS_DEFAULT_ATTRIBUTION =
   'Imagery provided by services from the Global Imagery Browse Services (GIBS), operated by the NASA/GSFC/Earth Science Data and Information System (ESDIS).';
 
+export const LIVE_REFRESH_MS = 10 * 60 * 1000;
+
 export const GIBS_LAYERS: GibsLayerConfig[] = [
+  {
+    id: 'VIIRS_NOAA20_CorrectedReflectance_TrueColor',
+    label: 'VIIRS NOAA-20 — True Color (Visible)',
+    category: 'Visible',
+    description: 'Daily global true-color image from NOAA-20 VIIRS.',
+    format: 'jpg',
+    tileMatrixSet: 'GoogleMapsCompatible_Level9',
+    maxNativeZoom: 9,
+    startDate: '2018-01-05',
+    attribution: GIBS_DEFAULT_ATTRIBUTION,
+  },
+  {
+    id: 'LIVE_INFRARED',
+    label: 'LIVE — Infrared, every 10 min',
+    category: 'Infrared',
+    description: 'Newest infrared images from GOES-East, GOES-West and Himawari. No cover over most of the Indian Ocean, Africa and Europe.',
+    format: 'png',
+    tileMatrixSet: 'GoogleMapsCompatible_Level6',
+    maxNativeZoom: 6,
+    startDate: '2019-08-06',
+    attribution: GIBS_DEFAULT_ATTRIBUTION,
+    live: [
+      { id: 'GOES-East_ABI_Band13_Clean_Infrared', name: 'GOES-East', centerLon: -75.2 },
+      { id: 'GOES-West_ABI_Band13_Clean_Infrared', name: 'GOES-West', centerLon: -137.2 },
+      { id: 'Himawari_AHI_Band13_Clean_Infrared', name: 'Himawari', centerLon: 140.7 },
+    ],
+  },
   {
     id: 'MODIS_Terra_CorrectedReflectance_TrueColor',
     label: 'MODIS Terra — True Color (Visible)',
@@ -65,6 +101,26 @@ export function getUtcDateString(offsetDays = 0): string {
   const d = new Date();
   d.setUTCDate(d.getUTCDate() + offsetDays);
   return d.toISOString().slice(0, 10);
+}
+
+export function buildLiveTileUrl(layer: GibsLayerConfig, satelliteId: string, time: string): string {
+  return `${GIBS_BASE_URL}/${satelliteId}/default/${time}/${layer.tileMatrixSet}/{z}/{y}/{x}.${layer.format}`;
+}
+
+/** Time of a satellite's newest image. NASA reports it in a header of the "default" tile. */
+export async function fetchLatestImageTime(layer: GibsLayerConfig, satelliteId: string): Promise<string> {
+  const url = `${GIBS_BASE_URL}/${satelliteId}/default/default/${layer.tileMatrixSet}/0/0/0.${layer.format}`;
+  const response = await fetch(url, { cache: 'no-store' });
+  const time = response.headers.get('layer-time-actual');
+  if (!response.ok || !time) throw new Error(`No live image time for ${satelliteId}`);
+  return time;
+}
+
+/** The satellite that sees a longitude best, or null when none of them has a usable view of it. */
+export function nearestLiveSatellite(satellites: LiveSatellite[], lon: number): LiveSatellite | null {
+  const distance = (s: LiveSatellite) => Math.abs(((lon - s.centerLon + 540) % 360) - 180);
+  const best = satellites.reduce((a, b) => (distance(b) < distance(a) ? b : a));
+  return distance(best) <= 65 ? best : null;
 }
 
 export function buildGibsTileUrl(layer: GibsLayerConfig, date: string): string {

@@ -270,6 +270,20 @@ Reports are written to `ml/evaluation_reports/`.
 - **Status: experimental.** The app averages three EfficientNetB0 models. On the held-out test split (177 images) they reach 0.46 accuracy, 0.87 within one class and 0.41 macro-F1, against 0.42, 0.85 and 0.37 for the earlier single model. That gain is small enough to be partly luck: it missed the improvement target set before testing (see `ml/README.md`). The T1.5 and T8 classes have very few training images, and the expanded dataset (`ml/datasets/expanded_v1/`) has no independently verified images yet. Treat outputs as unvalidated.
 - The ML service loads the checkpoint set by `SATELLITE_MODEL_PATH`, or averages several separated by commas. Without it, the service reports `SATELLITE_MODEL_NOT_TRAINED` (503). `docker-compose.yml` uses the three files in `ml/saved_models/efficientnet_b0_ensemble/`. To go back to the single model, set `SATELLITE_MODEL_PATH=/app/saved_models/efficientnet_b0_finetuned/efficientnet_b0_best.pt` in the root `.env` and run `docker compose up -d ml-service`.
 
+### Live Satellite Feed — Experimental
+The `live-feed` container (`ml/src/live/satellite_feed.py`) looks for new data every 30 minutes:
+1. It updates storm positions from the IBTrACS list of active storms.
+2. For storms with a position in the last 5 days, it requests a new 24-hour forecast when the newest position has a measured wind and no forecast yet.
+3. For the same storms, it downloads new daytime colour images from NOAA-20, NOAA-21 and Aqua (NASA GIBS), centred on the storm.
+4. It sends them to `POST /api/v1/internal/ingestion/satellite-images`, which stores each image once and runs the satellite classifier on it. The Overview page shows the results.
+
+Each satellite passes over a storm about once a day in daylight, so expect up to three new images a day. IBTrACS positions can be days old, and an image is only used within 6 hours of a known position. The 10-minute infrared images on the map (GOES and Himawari) are for viewing only, because the model was not trained on them.
+
+`LIVE_FEED_INTERVAL_MINUTES` and `LIVE_FEED_MAX_AGE_DAYS` in the root `.env` change the timing. To show the feed on a stored storm:
+```bash
+docker exec vorticast-live-feed python -m src.live.satellite_feed --replay <external-id>
+```
+
 ### Model Artifacts Are Not in Git
 Trained `.joblib` and `.pt` files are excluded by `.gitignore`. A fresh clone has no models, so forecast and satellite endpoints will return unavailable errors until the artifacts are in place. Copy the whole `ml/saved_models/` folder from a machine that has it. The files must be byte-identical, because the ML service verifies the baseline models by SHA-256.
 

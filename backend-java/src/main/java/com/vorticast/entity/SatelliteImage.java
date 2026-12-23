@@ -46,6 +46,12 @@ public class SatelliteImage {
     @Column(name = "uploaded_at_utc", nullable = false, updatable = false)
     private Instant uploadedAtUtc;
 
+    @Column(name = "source", length = 64, nullable = false)
+    private String source = "UPLOAD";
+
+    @Column(name = "captured_at_utc")
+    private Instant capturedAtUtc;
+
     @PrePersist
     void onCreate() {
         if (this.uploadedAtUtc == null) this.uploadedAtUtc = Instant.now();
@@ -67,4 +73,8 @@ public class SatelliteImage {
     public UserAccount getUploadedBy() { return uploadedBy; }
     public void setUploadedBy(UserAccount uploadedBy) { this.uploadedBy = uploadedBy; }
     public Instant getUploadedAtUtc() { return uploadedAtUtc; }
+    public String getSource() { return source; }
+    public void setSource(String source) { this.source = source; }
+    public Instant getCapturedAtUtc() { return capturedAtUtc; }
+    public void setCapturedAtUtc(Instant capturedAtUtc) { this.capturedAtUtc = capturedAtUtc; }
 }
