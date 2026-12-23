@@ -46,9 +46,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 Geographic Cyclone Tracking & Trajectory Map
               </h2>
             </div>
-            <span className="text-xs text-slate-400 font-mono">
-              Basemap: CartoDB Dark Matter
-            </span>
           </div>
 
           <div className="h-[480px] w-full">

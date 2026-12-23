@@ -38,6 +38,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ cyclones
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [analyzingImageId, setAnalyzingImageId] = useState<number | null>(null);
   const [images, setImages] = useState<SatelliteImageItem[]>([]);
   const [selectedImage, setSelectedImage] = useState<SatelliteImageItem | null>(null);
   const [imageAnalyses, setImageAnalyses] = useState<Array<{
@@ -257,17 +258,25 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ cyclones
   const handleAnalyzeImage = async (imageId: number) => {
     setErrorMsg(null);
     setStatusMsg(null);
+    setAnalyzingImageId(imageId);
     try {
       const res = await fetch(`${apiConfig.baseUrl}/admin/satellite-images/${imageId}/analyze`, {
         method: 'POST',
         headers: { ...authService.authHeaders() },
       });
       const data = await res.json();
+      if (res.status === 409) {
+        setStatusMsg('This image already has an analysis. Click its name to see the result.');
+        await loadImages(selectedStormId);
+        return;
+      }
       if (!res.ok) throw new Error(data?.message || 'Analysis trigger failed');
       setStatusMsg(`Analysis ${data.status}${data.error_message ? `: ${data.error_message}` : ''}`);
       await loadImages(selectedStormId);
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Analysis failed');
+    } finally {
+      setAnalyzingImageId(null);
     }
   };
 
@@ -416,9 +425,15 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ cyclones
                         : 'Not analyzed'}
                     </div>
                   </button>
-                  <Button type="button" variant="secondary" size="sm" onClick={() => handleAnalyzeImage(img.id)}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={analyzingImageId !== null}
+                    onClick={() => handleAnalyzeImage(img.id)}
+                  >
                     <Cpu className="h-3 w-3 mr-1" />
-                    Analyze
+                    {analyzingImageId === img.id ? 'Analyzing…' : 'Analyze'}
                   </Button>
                 </div>
               ))}

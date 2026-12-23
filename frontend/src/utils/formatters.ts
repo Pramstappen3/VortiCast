@@ -44,89 +44,45 @@ export function formatPressure(hpa?: number): string {
   return `${hpa} hPa`;
 }
 
+/** India Meteorological Department (IMD) scale, used for storms in every basin. */
 export function classifyWindCategory(windKnots: number | null | undefined): CycloneCategory {
   if (windKnots === null || windKnots === undefined) return 'Unclassified';
   const kts = windKnots;
-  if (kts >= 137) return 'Category 5';
-  if (kts >= 113) return 'Category 4';
-  if (kts >= 96) return 'Category 3';
-  if (kts >= 83) return 'Category 2';
-  if (kts >= 64) return 'Category 1';
+  if (kts >= 120) return 'Super Cyclonic Storm';
+  if (kts >= 90) return 'Extremely Severe Cyclonic Storm';
+  if (kts >= 64) return 'Very Severe Cyclonic Storm';
   if (kts >= 48) return 'Severe Cyclonic Storm';
-  if (kts >= 34) return 'Tropical Storm';
-  return 'Tropical Depression';
+  if (kts >= 34) return 'Cyclonic Storm';
+  if (kts >= 28) return 'Deep Depression';
+  return 'Depression';
 }
 
 export function getCategoryBadgeStyle(category?: CycloneCategory | string | null): {
   bg: string;
   text: string;
   border: string;
-  label: string;
 } {
   if (!category) {
-    return {
-      bg: 'bg-slate-800/70',
-      text: 'text-slate-300',
-      border: 'border-slate-700/60',
-      label: 'Classification unavailable',
-    };
+    return { bg: 'bg-slate-800/70', text: 'text-slate-300', border: 'border-slate-700/60' };
   }
-  const catLower = category.toLowerCase();
-
-  if (catLower.includes('cat 5') || catLower.includes('category 5') || catLower.includes('super')) {
-    return {
-      bg: 'bg-purple-950/70',
-      text: 'text-purple-300',
-      border: 'border-purple-600/60',
-      label: 'Cat 5 / Super',
-    };
+  // Most severe first: every storm name contains the weaker ones.
+  const name = category.toLowerCase();
+  if (name.includes('super')) {
+    return { bg: 'bg-purple-950/70', text: 'text-purple-300', border: 'border-purple-600/60' };
   }
-  if (catLower.includes('cat 4') || catLower.includes('category 4') || catLower.includes('extremely severe')) {
-    return {
-      bg: 'bg-rose-950/70',
-      text: 'text-rose-300',
-      border: 'border-rose-600/60',
-      label: 'Cat 4 / Extr. Severe',
-    };
+  if (name.includes('extremely severe')) {
+    return { bg: 'bg-rose-950/70', text: 'text-rose-300', border: 'border-rose-600/60' };
   }
-  if (catLower.includes('cat 3') || catLower.includes('category 3') || catLower.includes('very severe')) {
-    return {
-      bg: 'bg-orange-950/70',
-      text: 'text-orange-300',
-      border: 'border-orange-600/60',
-      label: 'Cat 3 / Very Severe',
-    };
+  if (name.includes('very severe')) {
+    return { bg: 'bg-orange-950/70', text: 'text-orange-300', border: 'border-orange-600/60' };
   }
-  if (catLower.includes('cat 2') || catLower.includes('category 2') || catLower.includes('severe cyclonic')) {
-    return {
-      bg: 'bg-amber-950/70',
-      text: 'text-amber-300',
-      border: 'border-amber-600/60',
-      label: 'Cat 2 / Severe CS',
-    };
+  if (name.includes('severe')) {
+    return { bg: 'bg-amber-950/70', text: 'text-amber-300', border: 'border-amber-600/60' };
   }
-  if (catLower.includes('cat 1') || catLower.includes('category 1') || catLower.includes('cyclonic storm')) {
-    return {
-      bg: 'bg-yellow-950/70',
-      text: 'text-yellow-300',
-      border: 'border-yellow-600/60',
-      label: 'Cat 1 / CS',
-    };
+  if (name.includes('cyclonic storm')) {
+    return { bg: 'bg-emerald-950/70', text: 'text-emerald-300', border: 'border-emerald-600/60' };
   }
-  if (catLower.includes('storm')) {
-    return {
-      bg: 'bg-emerald-950/70',
-      text: 'text-emerald-300',
-      border: 'border-emerald-600/60',
-      label: 'Tropical Storm',
-    };
-  }
-  return {
-    bg: 'bg-sky-950/70',
-    text: 'text-sky-300',
-    border: 'border-sky-600/60',
-    label: 'Tropical Dep.',
-  };
+  return { bg: 'bg-sky-950/70', text: 'text-sky-300', border: 'border-sky-600/60' };
 }
 
 export function formatIsoDate(isoString: string): string {
