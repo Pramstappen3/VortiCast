@@ -42,12 +42,11 @@ const RecenterMap: React.FC<{ center: [number, number]; zoom?: number }> = ({ ce
 // Custom SVG icon generator for storm center
 const createStormIcon = (category: string, isSelected: boolean) => {
   let color = '#22D3EE'; // default cyan
-  if (category.includes('5') || category.includes('Super')) color = '#C084FC'; // purple
-  else if (category.includes('4')) color = '#F43F5E'; // rose
-  else if (category.includes('3')) color = '#FB923C'; // orange
-  else if (category.includes('2')) color = '#FBBF24'; // amber
-  else if (category.includes('1')) color = '#FACC15'; // yellow
-  else if (category.includes('Storm')) color = '#34D399'; // emerald
+  if (category.includes('Super')) color = '#C084FC'; // purple
+  else if (category.includes('Extremely')) color = '#F43F5E'; // rose
+  else if (category.includes('Very')) color = '#FB923C'; // orange
+  else if (category.includes('Severe')) color = '#FBBF24'; // amber
+  else if (category.includes('Cyclonic Storm')) color = '#34D399'; // emerald
 
   const size = isSelected ? 36 : 28;
   const pulseSize = isSelected ? 48 : 36;
@@ -293,16 +292,24 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
             <span>AI Forecast Track</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-purple-500/80"></span>
-            <span>Cat 4 - 5 Extreme</span>
+            <span className="w-2.5 h-2.5 rounded-full bg-purple-400"></span>
+            <span>Super Cyclonic (120+ kt)</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80"></span>
-            <span>Cat 1 - 3 Severe</span>
+            <span className="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+            <span>Extremely Severe (90–119)</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></span>
-            <span>Tropical Storm</span>
+            <span className="w-2.5 h-2.5 rounded-full bg-orange-400"></span>
+            <span>Very Severe (64–89)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+            <span>Severe Cyclonic (48–63)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <span>Cyclonic Storm (34–47)</span>
           </div>
         </div>
       </div>
@@ -475,7 +482,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
                       <p className="text-[10px] font-mono text-slate-400">{cyclone.code}</p>
                     </div>
                     <span className={`text-[10px] px-2 py-0.5 rounded border font-semibold ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border}`}>
-                      {badgeStyle.label}
+                      {current.category}
                     </span>
                   </div>
 

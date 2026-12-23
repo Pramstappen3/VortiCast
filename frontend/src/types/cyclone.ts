@@ -8,17 +8,13 @@ export type CycloneBasin =
 
 export type CycloneCategory = 
   | 'Unclassified'
-  | 'Tropical Depression'
-  | 'Tropical Storm'
+  | 'Depression'
+  | 'Deep Depression'
+  | 'Cyclonic Storm'
   | 'Severe Cyclonic Storm'
   | 'Very Severe Cyclonic Storm'
   | 'Extremely Severe Cyclonic Storm'
-  | 'Super Cyclonic Storm'
-  | 'Category 1'
-  | 'Category 2'
-  | 'Category 3'
-  | 'Category 4'
-  | 'Category 5';
+  | 'Super Cyclonic Storm';
 
 export type CycloneStatus = 'ACTIVE' | 'DISSIPATING' | 'LANDFALL' | 'EXTRATROPICAL';
 

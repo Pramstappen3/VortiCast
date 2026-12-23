@@ -134,6 +134,15 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
               </div>
             )}
 
+            {prediction.intelligence.reliabilityTier === 'HIGH' &&
+              prediction.intelligence.inputQualityStatus === 'DEGRADED' &&
+              prediction.intelligence.warnings.every((w) => w.code === 'MISSING_INPUT_MEASUREMENTS') && (
+                <div className="px-3 py-2 rounded-lg bg-slate-900/60 border border-slate-800/60 text-[11px] text-slate-300">
+                  Why both? Some readings in this storm's history are missing, so input quality is DEGRADED. The recent
+                  readings the forecast depends on are there, so reliability stays HIGH.
+                </div>
+              )}
+
             {prediction.intelligence.limitations.length > 0 && (
               <div className="px-3 py-2 rounded-lg bg-slate-900/60 border border-slate-800/60 text-[11px] text-slate-400">
                 {prediction.intelligence.limitations[0]}

@@ -61,7 +61,7 @@ export const SelectedCycloneDetails: React.FC<SelectedCycloneDetailsProps> = ({
         subtitle={`${cyclone.code} • ${cyclone.basin}`}
         icon={<ShieldAlert className="h-5 w-5 text-cyan-400" />}
         action={
-          <span className={`text-xs px-2.5 py-1 rounded-full border font-semibold ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border}`}>
+          <span className={`inline-block shrink-0 max-w-[9rem] text-center text-xs px-2.5 py-1 rounded-lg border font-semibold ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border}`}>
             {cyclone.current.category}
           </span>
         }
