@@ -144,15 +144,21 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
     );
   }
 
+  // Leaflet draws 179 to -179 across the whole map, so keep the track within 180 degrees of the storm.
+  const trackLon = (lon: number): number => {
+    const reference = selectedCyclone?.current?.lon;
+    return reference == null ? lon : lon + 360 * Math.round((reference - lon) / 360);
+  };
+
   // Build coordinates for historical observed track
-  const historicalCoords: [number, number][] = (selectedCyclone?.history || []).map((pt) => [pt.lat, pt.lon]);
+  const historicalCoords: [number, number][] = (selectedCyclone?.history || []).map((pt) => [pt.lat, trackLon(pt.lon)]);
 
   // Build coordinates for predicted trajectory
   const forecastCoords: [number, number][] = [
     ...(selectedCyclone?.current?.lat != null && selectedCyclone?.current?.lon != null
       ? [[selectedCyclone.current.lat, selectedCyclone.current.lon] as [number, number]]
       : []),
-    ...forecastPoints.map((pt) => [pt.lat, pt.lon] as [number, number]),
+    ...forecastPoints.map((pt) => [pt.lat, trackLon(pt.lon)] as [number, number]),
   ];
 
   return (
@@ -349,7 +355,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
           selectedCyclone?.history.map((pt) => (
             <CircleMarker
               key={pt.id}
-              center={[pt.lat, pt.lon]}
+              center={[pt.lat, trackLon(pt.lon)]}
               radius={4}
               pathOptions={{
                 color: '#F59E0B',
@@ -387,7 +393,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
           forecastPoints.filter((fp) => fp.uncertaintyRadiusKm !== undefined).map((fp) => (
             <Circle
               key={`cone-${fp.id}`}
-              center={[fp.lat, fp.lon]}
+              center={[fp.lat, trackLon(fp.lon)]}
               radius={(fp.uncertaintyRadiusKm ?? 0) * 1000}
               pathOptions={{
                 color: '#0891B2',
@@ -403,7 +409,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
         {forecastPoints.map((fp) => (
           <CircleMarker
             key={fp.id}
-            center={[fp.lat, fp.lon]}
+            center={[fp.lat, trackLon(fp.lon)]}
             radius={5}
             pathOptions={{
               color: '#22D3EE',
