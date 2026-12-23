@@ -216,10 +216,27 @@ Test-split results (177 images):
 | Checkpoint | Accuracy | Macro-F1 |
 | :--- | ---: | ---: |
 | `efficientnet_b0` (frozen backbone) | 0.3390 | 0.2733 |
-| `efficientnet_b0_finetuned` (used by Docker Compose) | 0.4237 | 0.3742 |
+| `efficientnet_b0_ensemble` (average of three, used by Docker Compose) | 0.4576 | 0.4062 |
+| `efficientnet_b0_finetuned` (earlier single model) | 0.4237 | 0.3742 |
 | `efficientnet_b0_phase33_expC` | 0.3672 | 0.3015 |
 
 T1.5 and T8 have only 25 and 9 training images. The detailed reports are in `docs/ml/`.
+
+#### Extra images and the ensemble (December 2026)
+The target was written before training, in `ml/evaluation_reports/efficientnet_b0_tcir/pass_mark.md`.
+- **Pretraining on extra images did not help.** 6,135 labelled grey sensor images (340 storms) from [TCIR](https://www.csie.ntu.edu.tw/~htlin/program/TCIR/), through [this Kaggle subset](https://www.kaggle.com/datasets/vaukaofworlds/thecycloneimagedataset), were used to pretrain the backbone. Over three seeds, validation macro-F1 was 0.348 with them and 0.369 without, so no TCIR model is used.
+- **Averaging the three runs without them helped a little, but missed the target.** Accuracy rose 3.4 points (target: 5). The mean distance from the right class fell from 0.74 to 0.68, but the 95% interval of that change (-0.13 to +0.02) includes zero. It is used because it scored slightly better on every measure, not because the improvement is proven.
+
+To repeat it from the repository root, with the Kaggle files downloaded:
+```bash
+export PYTHONPATH=ml
+ml/.venv/bin/python ml/src/preprocessing/tcir_preprocessor.py --images Cyclone_Images.h5 --labels "Cyclone_Labels h5.npy"
+ml/.venv/bin/python -m src.training.image_classification.tcir_pretraining
+ml/.venv/bin/python -m src.training.image_classification.tcir_comparison train --arm tcir
+ml/.venv/bin/python -m src.training.image_classification.tcir_comparison train --arm imagenet
+ml/.venv/bin/python -m src.training.image_classification.tcir_comparison validate
+ml/.venv/bin/python -m src.training.image_classification.tcir_comparison ensemble
+```
 
 ---
 
