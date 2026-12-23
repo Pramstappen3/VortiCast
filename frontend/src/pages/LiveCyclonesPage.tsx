@@ -43,9 +43,9 @@ export const LiveCyclonesPage: React.FC<LiveCyclonesPageProps> = ({
       .sort((a, b) => {
         let comp = 0;
         if (sortField === 'wind') {
-          comp = (a.current.windSpeedKnots ?? -1) - (b.current.windSpeedKnots ?? -1);
+          comp = (a.current?.windSpeedKnots ?? -1) - (b.current?.windSpeedKnots ?? -1);
         } else if (sortField === 'pressure') {
-          comp = (a.current.centralPressureHpa || 9999) - (b.current.centralPressureHpa || 9999);
+          comp = (a.current?.centralPressureHpa || 9999) - (b.current?.centralPressureHpa || 9999);
         } else {
           comp = a.name.localeCompare(b.name);
         }
@@ -157,7 +157,7 @@ export const LiveCyclonesPage: React.FC<LiveCyclonesPageProps> = ({
                 </tr>
               ) : (
                 filteredCyclones.map((cyclone) => {
-                  const badge = getCategoryBadgeStyle(cyclone.current.category);
+                  const badge = getCategoryBadgeStyle(cyclone.current?.category);
 
                   return (
                     <tr
@@ -178,17 +178,17 @@ export const LiveCyclonesPage: React.FC<LiveCyclonesPageProps> = ({
                       </td>
                       <td className="py-3.5 px-4">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-sans font-semibold border ${badge.bg} ${badge.text} ${badge.border}`}>
-                          {cyclone.current.category}
+                          {cyclone.current?.category ?? 'No data'}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-cyan-300 font-bold">
-                        {formatWindSpeed(cyclone.current.windSpeedKnots, windUnit)}
+                        {formatWindSpeed(cyclone.current?.windSpeedKnots, windUnit)}
                       </td>
                       <td className="py-3.5 px-4 text-slate-300">
-                        {formatPressure(cyclone.current.centralPressureHpa)}
+                        {formatPressure(cyclone.current?.centralPressureHpa)}
                       </td>
                       <td className="py-3.5 px-4 text-slate-300">
-                        {formatCoordinates(cyclone.current.lat, cyclone.current.lon)}
+                        {cyclone.current ? formatCoordinates(cyclone.current.lat, cyclone.current.lon) : 'N/A'}
                       </td>
                       <td className="py-3.5 px-4 text-right font-sans">
                         <Button

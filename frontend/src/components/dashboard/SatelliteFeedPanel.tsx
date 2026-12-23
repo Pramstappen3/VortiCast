@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Satellite } from 'lucide-react';
 import { Cyclone } from '../../types/cyclone';
-import { getLiveSatelliteImages, SatelliteImage, satelliteImageUrl } from '../../services/satelliteService';
+import { getSatelliteImages, SatelliteImage, satelliteImageUrl } from '../../services/satelliteService';
 import { formatIsoDate } from '../../utils/formatters';
 import { Badge } from '../ui/Badge';
 import { Card, CardContent, CardHeader } from '../ui/Card';
@@ -20,7 +20,7 @@ export const SatelliteFeedPanel: React.FC<{ cyclone: Cyclone | null }> = ({ cycl
     if (!stormId) return;
     let current = true;
     const load = () =>
-      getLiveSatelliteImages(stormId)
+      getSatelliteImages(stormId)
         .then((found) => {
           if (!current) return;
           setImages(found);
@@ -61,7 +61,7 @@ export const SatelliteFeedPanel: React.FC<{ cyclone: Cyclone | null }> = ({ cycl
                 <figure key={image.id} className="rounded-lg overflow-hidden border border-slate-800 bg-navy-950/60">
                   <img
                     src={satelliteImageUrl(image)}
-                    alt={`${cyclone.name} seen by ${image.source.replace(/_/g, ' ')}`}
+                    alt={`${cyclone.name} ${image.captured_at_utc ? `seen by ${image.source.replace(/_/g, ' ')}` : 'uploaded photo'}`}
                     loading="lazy"
                     className="w-full aspect-square object-cover"
                   />
@@ -70,8 +70,10 @@ export const SatelliteFeedPanel: React.FC<{ cyclone: Cyclone | null }> = ({ cycl
                       <span className="text-base font-bold text-cyan-300">{done ? analysis.predicted_t_number : '—'}</span>
                       <span>{done ? `${Math.round(analysis.confidence_score * 100)}% confidence` : 'Not analysed'}</span>
                     </div>
-                    <div className="text-slate-300">{formatIsoDate(image.captured_at_utc!)}</div>
-                    <div>{image.source.replace(/_/g, ' ')}</div>
+                    <div className="text-slate-300">
+                      {image.captured_at_utc ? formatIsoDate(image.captured_at_utc) : 'Capture time not recorded'}
+                    </div>
+                    <div>{image.captured_at_utc ? image.source.replace(/_/g, ' ') : 'Uploaded photo'}</div>
                   </figcaption>
                 </figure>
               );
