@@ -66,6 +66,29 @@ def build_scheduler(
     raise ValueError(f"Unsupported scheduler: {config.scheduler}")
 
 
+class NeighborLabelLoss(nn.Module):
+    """Cross entropy where the neighbouring classes share part of the label.
+
+    Class weights follow the labelled class and are averaged as in nn.CrossEntropyLoss.
+    """
+
+    def __init__(self, share: float, num_classes: int, weight: torch.Tensor | None = None):
+        super().__init__()
+        near = torch.zeros(num_classes, num_classes)
+        for i in range(num_classes):
+            for j in (i - 1, i + 1):
+                if 0 <= j < num_classes:
+                    near[i, j] = 1.0
+        labels = (1 - share) * torch.eye(num_classes) + share * near / near.sum(1, keepdim=True)
+        self.register_buffer("labels", labels)
+        self.register_buffer("weight", torch.ones(num_classes) if weight is None else weight.detach().cpu())
+
+    def forward(self, logits: torch.Tensor, targets: torch.Tensor) -> torch.Tensor:
+        losses = -(self.labels[targets] * logits.log_softmax(dim=1)).sum(dim=1)
+        weights = self.weight[targets]
+        return (losses * weights).sum() / weights.sum()
+
+
 def train_one_epoch(
     model: nn.Module,
     loader: DataLoader[tuple[torch.Tensor, int]],
@@ -171,8 +194,11 @@ def run_training(config: EfficientNetTrainingConfig) -> dict[str, Any]:
     arch_meta = get_model_summary(model, weight_source)
 
     class_weights = compute_train_class_weights(splits["train"]).to(device)
-    if config.imbalance_strategy.lower() == "weighted_loss":
-        criterion = nn.CrossEntropyLoss(weight=class_weights)
+    weight = class_weights if config.imbalance_strategy.lower() == "weighted_loss" else None
+    if config.neighbor_label_share > 0:
+        criterion = NeighborLabelLoss(config.neighbor_label_share, len(CLASS_TO_IDX), weight).to(device)
+    elif weight is not None:
+        criterion = nn.CrossEntropyLoss(weight=weight)
     else:
         criterion = nn.CrossEntropyLoss()
 

@@ -29,6 +29,8 @@ class EfficientNetTrainingConfig:
     pretrained_weights_path: str | None = None
     freeze_backbone: bool = True
     imbalance_strategy: str = "weighted_loss"
+    # Share of each label given to the neighbouring classes, because T-numbers are ordered.
+    neighbor_label_share: float = 0.0
     enable_horizontal_flip: bool = False
     enable_vertical_flip: bool = False
     rotation_degrees: float = 10.0
@@ -50,6 +52,8 @@ class EfficientNetTrainingConfig:
             raise ValueError("weight_decay must be non-negative.")
         if self.early_stopping_patience <= 0:
             raise ValueError("early_stopping_patience must be positive.")
+        if not 0 <= self.neighbor_label_share < 1:
+            raise ValueError("neighbor_label_share must be at least 0 and below 1.")
         if self.num_workers < 0:
             raise ValueError("num_workers must be non-negative.")
         if self.optimizer.lower() not in VALID_OPTIMIZERS:

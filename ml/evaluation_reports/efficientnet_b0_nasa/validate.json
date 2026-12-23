@@ -1,0 +1,71 @@
+{
+  "new": {
+    "runs": [
+      {
+        "accuracy": 0.5086705202312138,
+        "within_one_class": 0.8439306358381503,
+        "mean_class_distance": 0.6589595375722543,
+        "macro_f1": 0.36994602263997867
+      },
+      {
+        "accuracy": 0.5086705202312138,
+        "within_one_class": 0.8670520231213873,
+        "mean_class_distance": 0.6416184971098265,
+        "macro_f1": 0.3372606510904383
+      },
+      {
+        "accuracy": 0.48554913294797686,
+        "within_one_class": 0.8728323699421965,
+        "mean_class_distance": 0.653179190751445,
+        "macro_f1": 0.34923129395720265
+      }
+    ],
+    "mean": {
+      "accuracy": 0.5009633911368016,
+      "within_one_class": 0.861271676300578,
+      "mean_class_distance": 0.651252408477842,
+      "macro_f1": 0.35214598922920654
+    },
+    "averaged_models": {
+      "accuracy": 0.5260115606936416,
+      "within_one_class": 0.8786127167630058,
+      "mean_class_distance": 0.6069364161849711,
+      "macro_f1": 0.36930523946342986
+    }
+  },
+  "served": {
+    "runs": [
+      {
+        "accuracy": 0.5028901734104047,
+        "within_one_class": 0.884393063583815,
+        "mean_class_distance": 0.6358381502890174,
+        "macro_f1": 0.3990182154516101
+      },
+      {
+        "accuracy": 0.4682080924855491,
+        "within_one_class": 0.8265895953757225,
+        "mean_class_distance": 0.7283236994219653,
+        "macro_f1": 0.3563866193330479
+      },
+      {
+        "accuracy": 0.47398843930635837,
+        "within_one_class": 0.8439306358381503,
+        "mean_class_distance": 0.7109826589595376,
+        "macro_f1": 0.3501025622508289
+      }
+    ],
+    "mean": {
+      "accuracy": 0.48169556840077066,
+      "within_one_class": 0.8516377649325627,
+      "mean_class_distance": 0.6917148362235067,
+      "macro_f1": 0.36850246567849565
+    },
+    "averaged_models": {
+      "accuracy": 0.4913294797687861,
+      "within_one_class": 0.8554913294797688,
+      "mean_class_distance": 0.6820809248554913,
+      "macro_f1": 0.35579862465750967
+    }
+  },
+  "passed": false
+}

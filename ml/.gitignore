@@ -98,6 +98,8 @@ datasets/processed/satellite/train/
 datasets/processed/satellite/validation/
 datasets/processed/satellite/test/
 datasets/processed/tcir/
+datasets/processed/gibs/
+datasets/processed/gibs_test/
 
 # EfficientNetB0 checkpoints & evaluation outputs
 saved_models/efficientnet_b0/
