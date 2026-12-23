@@ -411,6 +411,8 @@ export interface HistoricalCycloneArchiveRecord {
   maxWindKnots: number | null;
   minPressureHpa: number | null;
   durationDays: number | null;
+  code?: string;
+  lastSeen?: string | null; // time of the newest position
 }
 
 export const MOCK_HISTORICAL_ARCHIVE: HistoricalCycloneArchiveRecord[] = [

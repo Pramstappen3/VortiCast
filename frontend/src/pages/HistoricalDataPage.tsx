@@ -10,16 +10,7 @@ import {
   Filter
 } from 'lucide-react';
 import { formatWindSpeed, formatPressure, getCategoryBadgeStyle } from '../utils/formatters';
-
-const BASINS: Record<string, string> = {
-  NI: 'North Indian Ocean',
-  SI: 'South Indian Ocean',
-  WP: 'Western North Pacific',
-  EP: 'Eastern North Pacific',
-  SP: 'South Pacific',
-  NA: 'North Atlantic',
-  SA: 'South Atlantic',
-};
+import { BASINS } from '../utils/basins';
 
 export const HistoricalDataPage: React.FC = () => {
   const [records, setRecords] = useState<HistoricalCycloneArchiveRecord[]>([]);

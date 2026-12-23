@@ -19,6 +19,7 @@ import {
   buildGibsTileUrl,
   buildLiveTileUrl,
   fetchLatestImageTime,
+  fetchNearestImageDate,
   getUtcDateString,
   nearestLiveSatellite,
   validateGibsSelection,
@@ -117,7 +118,27 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
   );
 
   const activeGibsLayer = gibsValidation.valid ? gibsValidation.layer : null;
-  const gibsTileUrl = activeGibsLayer && !activeGibsLayer.live ? buildGibsTileUrl(activeGibsLayer, selectedDate) : null;
+  // Ask NASA whether the layer has images for this day before drawing it
+  const dayKey = activeGibsLayer && !activeGibsLayer.live ? `${activeGibsLayer.id} ${selectedDate}` : null;
+  const [checkedDay, setCheckedDay] = useState<{ key: string; nearest: string | null } | null>(null);
+  useEffect(() => {
+    if (!satelliteEnabled || !activeGibsLayer || !dayKey) return;
+    let current = true;
+    fetchNearestImageDate(activeGibsLayer, selectedDate)
+      // If the check itself fails, try the images anyway.
+      .catch(() => selectedDate)
+      .then((nearest) => current && setCheckedDay({ key: dayKey, nearest }));
+    return () => {
+      current = false;
+    };
+  }, [satelliteEnabled, activeGibsLayer, selectedDate, dayKey]);
+
+  const dayIsChecked = dayKey !== null && checkedDay?.key === dayKey;
+  const dayIsMissing = dayIsChecked && checkedDay?.nearest !== selectedDate;
+  const gibsTileUrl =
+    activeGibsLayer && dayIsChecked && !dayIsMissing ? buildGibsTileUrl(activeGibsLayer, selectedDate) : null;
+  const usualLayer = GIBS_LAYERS[0];
+  const canUseUsualLayer = selectedLayerId !== usualLayer.id && selectedDate >= usualLayer.startDate;
 
   // Newest image time of each live satellite, checked again every ten minutes while the layer is shown
   const [liveTimes, setLiveTimes] = useState<Record<string, string>>({});
@@ -328,6 +349,40 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
                 </div>
               )}
 
+              {satelliteEnabled && activeGibsLayer && dayIsMissing && (
+                <div className="text-[11px] text-amber-300 bg-amber-950/60 border border-amber-700/60 rounded px-2 py-1.5 space-y-1.5">
+                  <p>
+                    This satellite has no image for {selectedDate}.{' '}
+                    {checkedDay?.nearest
+                      ? `Its newest one before that is from ${checkedDay.nearest}.`
+                      : 'It has none in the year before that either.'}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {canUseUsualLayer && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedLayerId(usualLayer.id)}
+                        className="px-2 py-1 rounded border border-amber-700/60 text-amber-200 hover:bg-amber-900/60"
+                      >
+                        Use NOAA-20 for this day
+                      </button>
+                    )}
+                    {checkedDay?.nearest && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHasCustomDate(true);
+                          setSelectedDate(checkedDay.nearest!);
+                        }}
+                        className="px-2 py-1 rounded border border-amber-700/60 text-amber-200 hover:bg-amber-900/60"
+                      >
+                        Show {checkedDay.nearest}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {satelliteEnabled && gibsValidation.valid && tileError && (
                 <div className="flex items-start gap-1.5 text-[11px] text-rose-300 bg-rose-950/60 border border-rose-700/60 rounded px-2 py-1.5">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
@@ -420,7 +475,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
               tileerror: () => {
                 setTileLoading(false);
                 setTileError(
-                  `Some NASA GIBS tiles failed to load for ${selectedDate}. Cyclone tracks remain active.`
+                  `Some satellite images for ${selectedDate} did not load. Check the internet connection. Storm tracks are not affected.`
                 );
               },
             }}

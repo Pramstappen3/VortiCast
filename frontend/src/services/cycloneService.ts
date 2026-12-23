@@ -115,13 +115,18 @@ export const cycloneService = {
     };
   },
 
+  /** The 20 newest storms with their tracks, and the demo storms, which newer storms would push out. */
   async getActiveCyclones(): Promise<Cyclone[]> {
     if (apiConfig.useMock) {
       return apiGet<Cyclone[]>('/storms', MOCK_CYCLONES);
     }
-    const list = await apiGet<JavaStormListResponse>('/storms?limit=20');
+    const [recent, demo] = await Promise.all([
+      apiGet<JavaStormListResponse>('/storms?limit=20'),
+      apiGet<JavaStormListResponse>('/storms?search=DEMO&limit=5'),
+    ]);
+    const storms = [...recent.items, ...demo.items.filter((d) => !recent.items.some((r) => r.id === d.id))];
     const analytics = await Promise.all(
-      list.items.map((s) => apiGet<JavaStormAnalyticsDto>(`/storms/${s.id}/analytics`))
+      storms.map((s) => apiGet<JavaStormAnalyticsDto>(`/storms/${s.id}/analytics`))
     );
     return analytics.map(mapAnalyticsToCyclone);
   },
@@ -151,6 +156,8 @@ export const cycloneService = {
       .map((s) => ({
         id: String(s.id),
         name: s.name || s.external_id,
+        code: s.external_id,
+        lastSeen: s.end_time,
         year: s.start_time ? new Date(s.start_time).getUTCFullYear() : null,
         basin: s.basin,
         peakCategory: classifyWindCategory(s.max_wind_speed_kts),
