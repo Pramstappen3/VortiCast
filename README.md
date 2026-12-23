@@ -243,6 +243,19 @@ IBTrACS often has no wind or pressure on every second row. When serving forecast
 
 These rows were measured on data cleaned before US readings were recovered, and v2.0.0 was trained on that data. With recovered readings as input, the same v2.0.0 model has a wind MAE of 11.42 kt against official winds (1,286 samples). Against recovered winds it is 11.19 kt, down from 25.92 kt (1,817 samples). Track error is 181.0 km on the same forecasts. A retrained model was not clearly better (-0.12 kt, 95% range -0.25 to +0.03), so v2.0.0 is still served. Rerunning the training or evaluation scripts on newly cleaned data will give different numbers from this table.
 
+### Strengthen/Hold/Weaken Label — Experimental
+The label on the forecast panel compares the 24-hour wind forecast with the current wind. It needs no model of its own. A forecast change of 6 kt or more gives "Strengthen" or "Weaken", a cut-off chosen on the validation storms. The label counts as right when the wind really changed by at least 10 kt that way, or by less than 10 kt for "Hold".
+
+On 3,137 forecasts from 122 held-out storms:
+
+| Method | Accuracy | Macro F1 | Wrong way |
+|---|---|---|---|
+| Label | 52.2% | 0.527 | 3.9% |
+| "The last 24 hours will repeat" | 52.0% | 0.492 | 9.0% |
+| "Always hold" | 45.8% | 0.210 | 0% |
+
+"Strengthen" was right 43% of the time, "Hold" 52% and "Weaken" 68%. The label narrowly missed the pass mark set before the test: its macro F1 gain over "the last 24 hours will repeat" has a 95% range of -0.002 to +0.073, which includes zero. Reproduce this with `python ml/src/evaluation/intensity_trend.py --test`; the full results are in `ml/evaluation_reports/intensity_trend/report.json`.
+
 > **24-hour forecasts only.** Both versions ignore the requested horizon, so the API rejects anything other than 24 with `UNSUPPORTED_FORECAST_HORIZON` (400) until a model is trained for other horizons.
 
 Train v2 (this overwrites the v2 files in `ml/saved_models/`):
