@@ -1,0 +1,299 @@
+{
+  "true_change_kts": 10.0,
+  "forecast_cutoff_kts": 6.0,
+  "validation_macro_f1_by_cutoff": {
+    "1.0": 0.4249,
+    "2.0": 0.4552,
+    "3.0": 0.4811,
+    "4.0": 0.4926,
+    "5.0": 0.4951,
+    "6.0": 0.4993,
+    "7.0": 0.4982,
+    "8.0": 0.4797,
+    "9.0": 0.4494,
+    "10.0": 0.4219,
+    "11.0": 0.388,
+    "12.0": 0.3657
+  },
+  "validation": {
+    "forecasts": 976,
+    "storms": 51,
+    "label": {
+      "accuracy": 0.4949,
+      "macro_f1": 0.4993,
+      "wrong_way": 0.0328,
+      "right_when_said": {
+        "weaken": 0.7024,
+        "hold": 0.4428,
+        "strengthen": 0.4648
+      },
+      "share_found": {
+        "weaken": 0.414,
+        "hold": 0.5246,
+        "strengthen": 0.5333
+      },
+      "times_said": {
+        "weaken": 168,
+        "hold": 481,
+        "strengthen": 327
+      },
+      "times_happened": {
+        "weaken": 285,
+        "hold": 406,
+        "strengthen": 285
+      },
+      "confusion_true_by_predicted": [
+        [
+          118,
+          147,
+          20
+        ],
+        [
+          38,
+          213,
+          155
+        ],
+        [
+          12,
+          121,
+          152
+        ]
+      ]
+    },
+    "simple_rules": {
+      "always_hold": {
+        "accuracy": 0.416,
+        "macro_f1": 0.1959,
+        "wrong_way": 0.0,
+        "right_when_said": {
+          "weaken": null,
+          "hold": 0.416,
+          "strengthen": null
+        },
+        "share_found": {
+          "weaken": 0.0,
+          "hold": 1.0,
+          "strengthen": 0.0
+        },
+        "times_said": {
+          "weaken": 0,
+          "hold": 976,
+          "strengthen": 0
+        },
+        "times_happened": {
+          "weaken": 285,
+          "hold": 406,
+          "strengthen": 285
+        },
+        "confusion_true_by_predicted": [
+          [
+            0,
+            285,
+            0
+          ],
+          [
+            0,
+            406,
+            0
+          ],
+          [
+            0,
+            285,
+            0
+          ]
+        ],
+        "label_f1_gain_95_range": [
+          0.2303,
+          0.3633
+        ]
+      },
+      "last_24h_repeats": {
+        "accuracy": 0.4887,
+        "macro_f1": 0.4709,
+        "wrong_way": 0.1086,
+        "right_when_said": {
+          "weaken": 0.5521,
+          "hold": 0.513,
+          "strengthen": 0.4028
+        },
+        "share_found": {
+          "weaken": 0.3719,
+          "hold": 0.633,
+          "strengthen": 0.4
+        },
+        "times_said": {
+          "weaken": 192,
+          "hold": 501,
+          "strengthen": 283
+        },
+        "times_happened": {
+          "weaken": 285,
+          "hold": 406,
+          "strengthen": 285
+        },
+        "confusion_true_by_predicted": [
+          [
+            106,
+            90,
+            89
+          ],
+          [
+            69,
+            257,
+            80
+          ],
+          [
+            17,
+            154,
+            114
+          ]
+        ],
+        "label_f1_gain_95_range": [
+          -0.0436,
+          0.0927
+        ]
+      }
+    }
+  },
+  "test": {
+    "forecasts": 3137,
+    "storms": 122,
+    "label": {
+      "accuracy": 0.5222,
+      "macro_f1": 0.5272,
+      "wrong_way": 0.0389,
+      "right_when_said": {
+        "weaken": 0.6759,
+        "hold": 0.5201,
+        "strengthen": 0.4321
+      },
+      "share_found": {
+        "weaken": 0.535,
+        "hold": 0.5487,
+        "strengthen": 0.4703
+      },
+      "times_said": {
+        "weaken": 611,
+        "hold": 1517,
+        "strengthen": 1009
+      },
+      "times_happened": {
+        "weaken": 772,
+        "hold": 1438,
+        "strengthen": 927
+      },
+      "confusion_true_by_predicted": [
+        [
+          413,
+          291,
+          68
+        ],
+        [
+          144,
+          789,
+          505
+        ],
+        [
+          54,
+          437,
+          436
+        ]
+      ]
+    },
+    "simple_rules": {
+      "always_hold": {
+        "accuracy": 0.4584,
+        "macro_f1": 0.2095,
+        "wrong_way": 0.0,
+        "right_when_said": {
+          "weaken": null,
+          "hold": 0.4584,
+          "strengthen": null
+        },
+        "share_found": {
+          "weaken": 0.0,
+          "hold": 1.0,
+          "strengthen": 0.0
+        },
+        "times_said": {
+          "weaken": 0,
+          "hold": 3137,
+          "strengthen": 0
+        },
+        "times_happened": {
+          "weaken": 772,
+          "hold": 1438,
+          "strengthen": 927
+        },
+        "confusion_true_by_predicted": [
+          [
+            0,
+            772,
+            0
+          ],
+          [
+            0,
+            1438,
+            0
+          ],
+          [
+            0,
+            927,
+            0
+          ]
+        ],
+        "label_f1_gain_95_range": [
+          0.2779,
+          0.3544
+        ]
+      },
+      "last_24h_repeats": {
+        "accuracy": 0.5199,
+        "macro_f1": 0.4922,
+        "wrong_way": 0.0902,
+        "right_when_said": {
+          "weaken": 0.492,
+          "hold": 0.5657,
+          "strengthen": 0.457
+        },
+        "share_found": {
+          "weaken": 0.3575,
+          "hold": 0.6433,
+          "strengthen": 0.4639
+        },
+        "times_said": {
+          "weaken": 561,
+          "hold": 1635,
+          "strengthen": 941
+        },
+        "times_happened": {
+          "weaken": 772,
+          "hold": 1438,
+          "strengthen": 927
+        },
+        "confusion_true_by_predicted": [
+          [
+            276,
+            262,
+            234
+          ],
+          [
+            236,
+            925,
+            277
+          ],
+          [
+            49,
+            448,
+            430
+          ]
+        ],
+        "label_f1_gain_95_range": [
+          -0.002,
+          0.0729
+        ]
+      }
+    }
+  },
+  "passed": false
+}

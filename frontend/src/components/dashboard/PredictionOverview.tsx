@@ -6,6 +6,7 @@ import {
   Compass, 
   TrendingUp, 
   TrendingDown, 
+  Minus,
   Info,
   AlertTriangle
 } from 'lucide-react';
@@ -18,6 +19,13 @@ import {
   formatIsoDate,
   getCategoryBadgeStyle 
 } from '../../utils/formatters';
+import { getIntensityTrend } from '../../utils/intensityTrend';
+
+const TREND_STYLE = {
+  Strengthen: { icon: TrendingUp, color: 'text-rose-400' },
+  Hold: { icon: Minus, color: 'text-slate-300' },
+  Weaken: { icon: TrendingDown, color: 'text-emerald-400' },
+} as const;
 
 interface PredictionOverviewProps {
   prediction: PredictionRun | null;
@@ -49,6 +57,9 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
       </Card>
     );
   }
+
+  const trend = getIntensityTrend(prediction, cyclone);
+  const TrendIcon = trend && TREND_STYLE[trend.name].icon;
 
   return (
     <Card className="flex flex-col">
@@ -106,6 +117,27 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
             )}
           </div>
         </div>
+
+        {/* 24-hour strengthen/hold/weaken label */}
+        {trend && TrendIcon && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3 rounded-lg bg-navy-950/80 border border-slate-800">
+            <div className={`flex items-center gap-2 text-lg font-bold ${TREND_STYLE[trend.name].color}`}>
+              <TrendIcon className="h-5 w-5" />
+              {trend.name}
+            </div>
+            <div className="flex-1 min-w-[16rem] text-xs text-slate-300">
+              <p>
+                Next 24 hours: forecast wind change {trend.changeKts > 0 ? '+' : ''}
+                {formatWindSpeed(trend.changeKts, windUnit)}.
+              </p>
+              <p className="text-[11px] text-slate-400">
+                &ldquo;{trend.name}&rdquo; means the {trend.meaning}. It was right {trend.hitRatePercent}% of the time on
+                storms the model had not seen.
+              </p>
+            </div>
+            <Badge variant="amber" size="sm">Experimental</Badge>
+          </div>
+        )}
 
         {/* Intelligence Warnings & Provenance */}
         {prediction.intelligence && (
@@ -186,9 +218,6 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
               {/* Predicted forecast steps */}
               {prediction.points.map((pt) => {
                 const badgeStyle = getCategoryBadgeStyle(pt.intensityCategory);
-                const windDiff = cyclone.current?.windSpeedKnots != null
-                  ? pt.windSpeedKnots - cyclone.current.windSpeedKnots
-                  : 0;
 
                 return (
                   <tr key={pt.id} className="hover:bg-slate-800/30 transition-colors">
@@ -200,18 +229,7 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
                         {pt.intensityCategory}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 font-bold text-slate-100 flex items-center gap-1.5">
-                      <span>{formatWindSpeed(pt.windSpeedKnots, windUnit)}</span>
-                      {windDiff > 0 ? (
-                        <span title={`Intensifying (+${windDiff.toFixed(1)} kt)`}>
-                          <TrendingUp className="h-3 w-3 text-rose-400" />
-                        </span>
-                      ) : windDiff < 0 ? (
-                        <span title={`Weakening (${windDiff.toFixed(1)} kt)`}>
-                          <TrendingDown className="h-3 w-3 text-emerald-400" />
-                        </span>
-                      ) : null}
-                    </td>
+                    <td className="py-2.5 px-3 font-bold text-slate-100">{formatWindSpeed(pt.windSpeedKnots, windUnit)}</td>
                     <td className="py-2.5 px-3 text-slate-300">{formatPressure(pt.centralPressureHpa)}</td>
                     <td className="py-2.5 px-3 text-right text-cyan-400 font-semibold">
                       {formatTrackError(pt.uncertaintyRadiusKm)}
