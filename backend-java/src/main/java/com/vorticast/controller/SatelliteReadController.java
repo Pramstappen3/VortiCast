@@ -54,6 +54,8 @@ public class SatelliteReadController {
             item.put("file_size_bytes", img.getFileSizeBytes());
             item.put("sha256_checksum", img.getSha256Checksum());
             item.put("uploaded_at_utc", img.getUploadedAtUtc().toString());
+            item.put("source", img.getSource());
+            item.put("captured_at_utc", img.getCapturedAtUtc() != null ? img.getCapturedAtUtc().toString() : null);
             SatelliteAnalysisRecord latest = analysisRepository
                 .findFirstBySatelliteImageIdOrderByCreatedAtUtcDesc(img.getId())
                 .orElse(null);

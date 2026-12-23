@@ -53,6 +53,8 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
     );
   }
 
+  const hasForecast = Boolean(prediction?.points.length);
+
   // Combine observed history and predicted points into a single chronological timeline
   const combinedTimelineData = [
     ...(cyclone.history || []).map((h) => ({
@@ -93,7 +95,7 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
       <Card>
         <CardHeader
           title="Wind Speed Trajectory (Observed vs Predicted)"
-          subtitle="Sustained wind in knots"
+          subtitle={hasForecast ? 'Sustained wind in knots' : 'Sustained wind in knots; no AI forecast for this storm yet'}
           icon={<Wind className="h-5 w-5 text-rose-400" />}
         />
         <CardContent>
@@ -120,24 +122,26 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
                   dataKey="observedWind" 
                   connectNulls
                   name="Observed History" 
-                  stroke="#F59E0B" 
+                  stroke="#F59E0B"
                   strokeWidth={2}
-                  fillOpacity={1} 
-                  fill="url(#observedWindGrad)" 
+                  fillOpacity={1}
+                  fill="url(#observedWindGrad)"
                   unit="kt"
                 />
-                <Area 
-                  type="monotone" 
-                  dataKey="predictedWind" 
-                  connectNulls
-                  name="AI Forecast" 
-                  stroke="#22D3EE" 
-                  strokeWidth={2}
-                  strokeDasharray="4 4"
-                  fillOpacity={1} 
-                  fill="url(#predictedWindGrad)" 
-                  unit="kt"
-                />
+                {hasForecast && (
+                  <Area
+                    type="monotone"
+                    dataKey="predictedWind"
+                    connectNulls
+                    name="AI Forecast"
+                    stroke="#22D3EE"
+                    strokeWidth={2}
+                    strokeDasharray="4 4"
+                    fillOpacity={1}
+                    fill="url(#predictedWindGrad)"
+                    unit="kt"
+                  />
+                )}
               </AreaChart>
             </ResponsiveContainer>
           </div>

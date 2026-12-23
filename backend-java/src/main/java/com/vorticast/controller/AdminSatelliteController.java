@@ -11,20 +11,14 @@ import com.vorticast.repository.SatelliteAnalysisRecordRepository;
 import com.vorticast.repository.SatelliteImageRepository;
 import com.vorticast.repository.StormRepository;
 import com.vorticast.service.AdminAuditService;
+import com.vorticast.service.SatelliteImageService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -36,7 +30,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.client.RestClient;
 import org.springframework.web.multipart.MultipartFile;
 
 @RestController
@@ -50,26 +43,20 @@ public class AdminSatelliteController {
     private final SatelliteImageRepository imageRepository;
     private final SatelliteAnalysisRecordRepository analysisRepository;
     private final AdminAuditService auditService;
-    private final Path uploadRoot;
-    private final RestClient mlRestClient;
+    private final SatelliteImageService imageService;
 
     public AdminSatelliteController(
         StormRepository stormRepository,
         SatelliteImageRepository imageRepository,
         SatelliteAnalysisRecordRepository analysisRepository,
         AdminAuditService auditService,
-        @Value("${vorticast.satellite-upload-dir:uploads/satellite}") String uploadDir,
-        @Value("${vorticast.ml-service.base-url:http://localhost:8001/ml/v1}") String mlBaseUrl
+        SatelliteImageService imageService
     ) {
         this.stormRepository = stormRepository;
         this.imageRepository = imageRepository;
         this.analysisRepository = analysisRepository;
         this.auditService = auditService;
-        this.uploadRoot = Path.of(uploadDir).toAbsolutePath().normalize();
-        this.mlRestClient = RestClient.builder()
-            .requestFactory(new org.springframework.http.client.SimpleClientHttpRequestFactory())
-            .baseUrl(Objects.requireNonNull(mlBaseUrl))
-            .build();
+        this.imageService = imageService;
     }
 
     @PostMapping(value = "/storms/{stormId}/satellite-images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -94,29 +81,14 @@ public class AdminSatelliteController {
             return ResponseEntity.badRequest().body(Map.of("error", "UNSUPPORTED_MEDIA_TYPE", "message", "Only PNG and JPEG images are supported."));
         }
 
-        byte[] bytes = file.getBytes();
-        String sha = sha256Hex(bytes);
         String origName = file.getOriginalFilename() != null
             ? Path.of(file.getOriginalFilename()).getFileName().toString()
             : "upload.png";
-        Path stormDir = uploadRoot.resolve("storm_" + stormId);
-        Files.createDirectories(stormDir);
-        Path target = stormDir.resolve(sha.substring(0, 12) + "_" + origName.replaceAll("[^A-Za-z0-9._-]", "_"));
-        Files.write(target, bytes);
-
         UserAccount actor = (UserAccount) request.getAttribute(RbacAuthFilter.AUTH_USER_ATTR);
-        SatelliteImage img = new SatelliteImage();
-        img.setStorm(storm);
-        img.setOriginalFilename(origName);
-        img.setStoredPath(target.toString());
-        img.setContentType(contentType);
-        img.setFileSizeBytes(file.getSize());
-        img.setSha256Checksum(sha);
-        img.setUploadedBy(actor);
-        SatelliteImage saved = imageRepository.save(img);
+        SatelliteImage saved = imageService.store(storm, file.getBytes(), origName, contentType, "UPLOAD", null, actor);
 
         auditService.record(actor, "UPLOAD_SATELLITE_IMAGE", "SATELLITE_IMAGE", String.valueOf(saved.getId()),
-            Map.of("storm_id", stormId, "filename", origName, "sha256", sha));
+            Map.of("storm_id", stormId, "filename", origName, "sha256", saved.getSha256Checksum()));
 
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
             "id", saved.getId(),
@@ -147,40 +119,7 @@ public class AdminSatelliteController {
         }
 
         UserAccount actor = (UserAccount) request.getAttribute(RbacAuthFilter.AUTH_USER_ATTR);
-        SatelliteAnalysisRecord rec = new SatelliteAnalysisRecord();
-        rec.setSatelliteImage(img);
-        rec.setStorm(img.getStorm());
-        rec.setStatus("PENDING");
-        rec.setRequestedBy(actor);
-        rec = analysisRepository.save(rec);
-
-        try {
-            byte[] bytes = Files.readAllBytes(Path.of(img.getStoredPath()));
-            String b64 = Base64.getEncoder().encodeToString(bytes);
-            String payload = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(
-                Map.of("image_base64", b64, "filename", img.getOriginalFilename())
-            );
-            @SuppressWarnings("unchecked")
-            Map<String, Object> mlResp = mlRestClient.post()
-                .uri("/satellite/classify")
-                .contentType(Objects.requireNonNull(MediaType.APPLICATION_JSON))
-                .body(Objects.requireNonNull(payload))
-                .retrieve()
-                .body(Map.class);
-
-            rec.setStatus("COMPLETED");
-            rec.setPredictedTNumber(mlResp != null ? String.valueOf(mlResp.get("predicted_t_number")) : null);
-            rec.setConfidenceScore(mlResp != null && mlResp.get("confidence_score") instanceof Number n ? n.doubleValue() : null);
-            rec.setModelName(mlResp != null ? String.valueOf(mlResp.get("model_name")) : null);
-            rec.setModelVersion(mlResp != null ? String.valueOf(mlResp.get("model_version")) : null);
-            rec.setCompletedAtUtc(Instant.now());
-        } catch (Exception ex) {
-            rec.setStatus("FAILED");
-            rec.setErrorMessage(ex.getMessage());
-            rec.setCompletedAtUtc(Instant.now());
-        }
-
-        SatelliteAnalysisRecord saved = analysisRepository.save(rec);
+        SatelliteAnalysisRecord saved = imageService.analyze(img, actor);
         auditService.record(actor, "ANALYZE_SATELLITE_IMAGE", "SATELLITE_ANALYSIS", String.valueOf(saved.getId()),
             Map.of("image_id", imageId, "status", saved.getStatus()));
 
@@ -214,13 +153,5 @@ public class AdminSatelliteController {
                 "created_at_utc", l.getCreatedAtUtc().toString()
             )).toList()
         );
-    }
-
-    private static String sha256Hex(byte[] bytes) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 unavailable", e);
-        }
     }
 }

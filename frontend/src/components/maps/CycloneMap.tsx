@@ -15,8 +15,12 @@ import { ForecastPoint } from '../../types/prediction';
 import { formatCoordinates, formatWindSpeed, formatPressure, formatTrackError, getCategoryBadgeStyle } from '../../utils/formatters';
 import {
   GIBS_LAYERS,
+  LIVE_REFRESH_MS,
   buildGibsTileUrl,
+  buildLiveTileUrl,
+  fetchLatestImageTime,
   getUtcDateString,
+  nearestLiveSatellite,
   validateGibsSelection,
 } from '../../config/gibsLayers';
 import { AlertTriangle, Satellite, Loader2, SlidersHorizontal } from 'lucide-react';
@@ -103,13 +107,46 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
     }
   }, [selectedCyclone?.id, selectedCyclone?.current?.timestamp, hasCustomDate, todayUtc]);
 
+  const isLive = Boolean(GIBS_LAYERS.find((l) => l.id === selectedLayerId)?.live);
+  // Live layers have no date to choose, so a date picked earlier must not block them.
+  const requestedDate = isLive ? todayUtc : selectedDate;
   const gibsValidation = useMemo(
-    () => validateGibsSelection(selectedLayerId, selectedDate, todayUtc),
-    [selectedLayerId, selectedDate, todayUtc]
+    () => validateGibsSelection(selectedLayerId, requestedDate, todayUtc),
+    [selectedLayerId, requestedDate, todayUtc]
   );
 
   const activeGibsLayer = gibsValidation.valid ? gibsValidation.layer : null;
-  const gibsTileUrl = activeGibsLayer ? buildGibsTileUrl(activeGibsLayer, selectedDate) : null;
+  const gibsTileUrl = activeGibsLayer && !activeGibsLayer.live ? buildGibsTileUrl(activeGibsLayer, selectedDate) : null;
+
+  // Newest image time of each live satellite, checked again every ten minutes while the layer is shown
+  const [liveTimes, setLiveTimes] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!satelliteEnabled || !activeGibsLayer?.live) return;
+    let current = true;
+    const satellites = activeGibsLayer.live;
+    const refresh = async () => {
+      const results = await Promise.allSettled(satellites.map((s) => fetchLatestImageTime(activeGibsLayer, s.id)));
+      if (!current) return;
+      const times: Record<string, string> = {};
+      results.forEach((r, i) => {
+        if (r.status === 'fulfilled') times[satellites[i].id] = r.value;
+      });
+      // Keep the last known times when a check fails, so the map does not go blank.
+      setLiveTimes((previous) => ({ ...previous, ...times }));
+      setTileError(Object.keys(times).length === 0 ? 'NASA live images could not be reached. Trying again in 10 minutes.' : null);
+    };
+    refresh();
+    const timer = setInterval(refresh, LIVE_REFRESH_MS);
+    return () => {
+      current = false;
+      clearInterval(timer);
+    };
+  }, [satelliteEnabled, activeGibsLayer]);
+
+  const stormLon = selectedCyclone?.current?.lon;
+  const liveSatellite = activeGibsLayer?.live && stormLon != null ? nearestLiveSatellite(activeGibsLayer.live, stormLon) : null;
+  const stormIsCurrent =
+    Date.now() - new Date(selectedCyclone?.current?.timestamp ?? 0).getTime() < 24 * 60 * 60 * 1000;
 
   useEffect(() => {
     setTileError(null);
@@ -229,7 +266,8 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
                       setHasCustomDate(true);
                       setSelectedDate(e.target.value);
                     }}
-                    className="w-full bg-navy-950 border border-slate-700 rounded px-2 py-1 text-[11px] font-mono text-slate-100 outline-none focus:border-cyan-500"
+                    disabled={isLive}
+                    className="w-full bg-navy-950 border border-slate-700 rounded px-2 py-1 text-[11px] font-mono text-slate-100 outline-none focus:border-cyan-500 disabled:opacity-40"
                     aria-label="Select satellite imagery UTC date"
                   />
                 </div>
@@ -255,6 +293,30 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
                 <div className="flex items-center gap-1.5 text-[11px] text-cyan-300 bg-cyan-950/50 border border-cyan-800/50 rounded px-2 py-1">
                   <Loader2 className="h-3 w-3 animate-spin" />
                   <span>Loading NASA GIBS tiles...</span>
+                </div>
+              )}
+
+              {satelliteEnabled && activeGibsLayer?.live && (
+                <div className="text-[11px] text-cyan-200 bg-cyan-950/50 border border-cyan-800/50 rounded px-2 py-1.5 space-y-1">
+                  {activeGibsLayer.live.map((s) => (
+                    <div key={s.id} className="flex justify-between gap-2">
+                      <span className={s.id === liveSatellite?.id ? 'font-semibold' : 'text-slate-400'}>{s.name}</span>
+                      <span className="font-mono">
+                        {liveTimes[s.id]
+                          ? `${liveTimes[s.id].slice(11, 16)} UTC (${Math.max(0, Math.round((Date.now() - new Date(liveTimes[s.id]).getTime()) / 60000))} min ago)`
+                          : '…'}
+                      </span>
+                    </div>
+                  ))}
+                  {stormLon != null && !liveSatellite && (
+                    <p className="text-amber-300">These satellites do not cover this storm's area. Use a True Color layer instead.</p>
+                  )}
+                  {selectedCyclone?.current && !stormIsCurrent && (
+                    <p className="text-amber-300">
+                      This shows the clouds now. The storm's last position is from{' '}
+                      {selectedCyclone.current.timestamp.slice(0, 10)}.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -322,6 +384,21 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
       >
         <RecenterMap center={defaultCenter} zoom={selectedCyclone ? 5 : 4} />
         <TileLayer url={tileUrl} attribution={tileAttribution} maxZoom={18} zIndex={1} />
+        {satelliteEnabled &&
+          activeGibsLayer?.live?.map(
+            (s) =>
+              liveTimes[s.id] && (
+                <TileLayer
+                  key={s.id}
+                  url={buildLiveTileUrl(activeGibsLayer, s.id, liveTimes[s.id])}
+                  attribution={activeGibsLayer.attribution}
+                  opacity={opacity}
+                  maxNativeZoom={activeGibsLayer.maxNativeZoom}
+                  maxZoom={18}
+                  zIndex={200}
+                />
+              )
+          )}
         {satelliteEnabled && activeGibsLayer && gibsTileUrl && (
           <TileLayer
             key={`${activeGibsLayer.id}-${selectedDate}`}
