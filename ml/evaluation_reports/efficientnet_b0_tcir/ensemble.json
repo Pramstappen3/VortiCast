@@ -1,0 +1,37 @@
+{
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "validation": {
+    "accuracy": 0.4913294797687861,
+    "within_one_class": 0.8554913294797688,
+    "mean_class_distance": 0.6820809248554913,
+    "macro_f1": 0.35579862465750967
+  },
+  "images": 177,
+  "candidate": {
+    "accuracy": 0.4576271186440678,
+    "within_one_class": 0.8700564971751412,
+    "mean_class_distance": 0.6836158192090396,
+    "macro_f1": 0.4061866984652659
+  },
+  "served": {
+    "accuracy": 0.423728813559322,
+    "within_one_class": 0.8531073446327684,
+    "mean_class_distance": 0.7401129943502824,
+    "macro_f1": 0.3741648144764862
+  },
+  "distance_change": -0.05649717514124294,
+  "distance_change_95": [
+    -0.12994350282485875,
+    0.01694915254237288
+  ],
+  "checks": {
+    "accuracy_up_5_points": false,
+    "macro_f1_higher": true,
+    "distance_lower_and_clear": false
+  },
+  "passed": false
+}

@@ -19,7 +19,8 @@ logger = logging.getLogger(__name__)
 T_NUMBER_CLASSES = ("T1.5", "T2", "T3", "T4", "T5", "T6", "T7", "T8")
 DEFAULT_CHECKPOINT_PATH = "/app/saved_models/efficientnet_b0_best.pt"
 MODEL_NAME = "efficientnet_b0"
-MODEL_VERSION = "1.0.0-finetuned"
+SINGLE_MODEL_VERSION = "1.0.0-finetuned"
+ENSEMBLE_MODEL_VERSION = "1.1.0-ensemble"
 
 _EVAL_TRANSFORM = transforms.Compose([
     transforms.Resize((224, 224), interpolation=transforms.InterpolationMode.BILINEAR),
@@ -33,26 +34,34 @@ class SatelliteModelUnavailableError(RuntimeError):
 
 
 class SatelliteClassifier:
-    """Thread-safe lazy/startup loader and predictor for EfficientNetB0."""
+    """Thread-safe lazy/startup loader and predictor for EfficientNetB0.
+
+    SATELLITE_MODEL_PATH holds one checkpoint, or several separated by commas. Several
+    checkpoints form an ensemble: their class probabilities are averaged with equal weight.
+    """
 
     def __init__(self, checkpoint_path: str | None = None) -> None:
-        self.checkpoint_path = Path(
-            checkpoint_path or os.getenv("SATELLITE_MODEL_PATH", DEFAULT_CHECKPOINT_PATH)
-        )
+        configured = checkpoint_path or os.getenv("SATELLITE_MODEL_PATH") or DEFAULT_CHECKPOINT_PATH
+        self.checkpoint_paths = [Path(p.strip()) for p in configured.split(",") if p.strip()]
+        self.model_version = ENSEMBLE_MODEL_VERSION if len(self.checkpoint_paths) > 1 else SINGLE_MODEL_VERSION
         self._lock = threading.Lock()
-        self._model: nn.Module | None = None
+        self._models: list[nn.Module] | None = None
         self._device: torch.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self._classes: Tuple[str, ...] = T_NUMBER_CLASSES
 
-    def _load_unlocked(self) -> nn.Module:
-        if self._model is not None:
-            return self._model
-        if not self.checkpoint_path.exists():
+    def _load_unlocked(self) -> list[nn.Module]:
+        if self._models is None:
+            # Assigned only once every checkpoint has loaded, so a partial ensemble never serves.
+            self._models = [self._load_checkpoint(path) for path in self.checkpoint_paths]
+        return self._models
+
+    def _load_checkpoint(self, path: Path) -> nn.Module:
+        if not path.exists():
             raise SatelliteModelUnavailableError(
                 "EfficientNetB0 satellite classification checkpoint is not available."
             )
         try:
-            ckpt = torch.load(self.checkpoint_path, map_location=self._device, weights_only=False)
+            ckpt = torch.load(path, map_location=self._device, weights_only=False)
             state_dict = ckpt.get("model_state_dict") if isinstance(ckpt, dict) else None
             if not isinstance(state_dict, dict):
                 raise SatelliteModelUnavailableError("Invalid satellite checkpoint structure.")
@@ -69,8 +78,7 @@ class SatelliteClassifier:
             model.load_state_dict(state_dict)
             model.to(self._device)
             model.eval()
-            self._model = model
-            logger.info("Loaded EfficientNetB0 satellite checkpoint on %s", self._device)
+            logger.info("Loaded EfficientNetB0 satellite checkpoint %s on %s", path, self._device)
             return model
         except SatelliteModelUnavailableError:
             raise
@@ -80,7 +88,7 @@ class SatelliteClassifier:
 
     def predict(self, image_bytes: bytes) -> Tuple[str, float, str, str]:
         with self._lock:
-            model = self._load_unlocked()
+            models_ = self._load_unlocked()
 
         try:
             with Image.open(io.BytesIO(image_bytes)) as img:
@@ -90,11 +98,10 @@ class SatelliteClassifier:
             raise ValueError("Invalid or corrupted image data.") from exc
 
         with torch.inference_mode():
-            logits = model(tensor)
-            probs = torch.softmax(logits, dim=1)[0]
+            probs = torch.stack([torch.softmax(model(tensor), dim=1)[0] for model in models_]).mean(dim=0)
             conf, idx = torch.max(probs, dim=0)
 
-        return self._classes[int(idx.item())], float(conf.item()), MODEL_NAME, MODEL_VERSION
+        return self._classes[int(idx.item())], float(conf.item()), MODEL_NAME, self.model_version
 
 
 _default_classifier: SatelliteClassifier | None = None

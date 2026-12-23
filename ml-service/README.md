@@ -15,9 +15,9 @@ cp .env.example .env
 ### Model Configuration
 - `MODEL_ARTIFACTS_DIR` defaults to `../ml/saved_models`. Model files are not in git, so copy that folder from a machine that has it.
 - `VORTICAST_MODEL_VERSION` selects the baseline models: `2.0.0` (default) or `1.0.0`. Both only forecast 24 hours ahead. The files must match the SHA-256 values in `app/core/config.py`.
-- `SATELLITE_MODEL_PATH` points to the EfficientNetB0 checkpoint. It is not in `.env.example`; to use the same checkpoint as Docker Compose, add this to `.env`:
+- `SATELLITE_MODEL_PATH` points to the EfficientNetB0 checkpoint, or to several separated by commas, whose probabilities are averaged. It is not in `.env.example`; to use the same checkpoints as Docker Compose, add this to `.env`:
   ```bash
-  SATELLITE_MODEL_PATH=../ml/saved_models/efficientnet_b0_finetuned/efficientnet_b0_best.pt
+  SATELLITE_MODEL_PATH=../ml/saved_models/efficientnet_b0_ensemble/seed_42.pt,../ml/saved_models/efficientnet_b0_ensemble/seed_43.pt,../ml/saved_models/efficientnet_b0_ensemble/seed_44.pt
   ```
   This one is read directly from the process environment, which is why the command above passes `--env-file .env`.
 
@@ -138,7 +138,7 @@ Estimates a T-number (`T1.5` to `T8`) from a PNG or JPEG image. The model is not
   "predicted_t_number": "T4",
   "confidence_score": 0.61,
   "model_name": "efficientnet_b0",
-  "model_version": "1.0.0-finetuned"
+  "model_version": "1.1.0-ensemble"
 }
 ```
 
