@@ -61,10 +61,11 @@ function mapAnalyticsToCyclone(a: JavaStormAnalyticsDto): Cyclone {
     code: a.external_id,
     basin: a.basin as CycloneBasin,
     status: 'ACTIVE',
-    current: {
-      timestamp: latest?.timestamp_utc ?? a.end_time ?? new Date().toISOString(),
-      lat: latest?.latitude ?? 0,
-      lon: latest?.longitude ?? 0,
+    // No stored position means no current observation, rather than a made-up one at 0°, 0°.
+    current: latest && {
+      timestamp: latest.timestamp_utc,
+      lat: latest.latitude,
+      lon: latest.longitude,
       windSpeedKnots: windKts,
       centralPressureHpa: pressureHpa,
       movementDirection: direction ?? 'N/A',

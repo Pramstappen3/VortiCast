@@ -536,17 +536,17 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
 
         {/* Active Cyclone Center Markers */}
         {cyclones
-          .filter((cyclone) => cyclone.current?.lat != null && cyclone.current?.lon != null)
           .map((cyclone) => {
           const isSelected = selectedCyclone?.id === cyclone.id;
           const current = cyclone.current;
+          if (!current) return null;
           const badgeStyle = getCategoryBadgeStyle(current.category);
 
           return (
             <Marker
               key={cyclone.id}
-              position={[cyclone.current.lat, cyclone.current.lon]}
-              icon={createStormIcon(cyclone.current.category, isSelected)}
+              position={[current.lat, current.lon]}
+              icon={createStormIcon(current.category, isSelected)}
               eventHandlers={{
                 click: () => onSelectCyclone && onSelectCyclone(cyclone),
               }}
@@ -566,22 +566,22 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
                   <div className="space-y-1.5 text-xs">
                     <div className="flex justify-between">
                       <span className="text-slate-400">Position:</span>
-                      <span className="font-mono text-slate-200">{formatCoordinates(cyclone.current.lat, cyclone.current.lon)}</span>
+                      <span className="font-mono text-slate-200">{formatCoordinates(current.lat, current.lon)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-400">Sustained Wind:</span>
                       <span className="font-mono font-bold text-cyan-300">
-                        {formatWindSpeed(cyclone.current.windSpeedKnots)}
+                        {formatWindSpeed(current.windSpeedKnots)}
                       </span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-400">Central Pressure:</span>
-                      <span className="font-mono text-slate-200">{formatPressure(cyclone.current.centralPressureHpa)}</span>
+                      <span className="font-mono text-slate-200">{formatPressure(current.centralPressureHpa)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-400">Movement:</span>
                       <span className="font-mono text-slate-300">
-                        {cyclone.current.movementDirection} @ {cyclone.current.movementSpeedKmh} km/h
+                        {current.movementDirection} @ {current.movementSpeedKmh} km/h
                       </span>
                     </div>
                   </div>

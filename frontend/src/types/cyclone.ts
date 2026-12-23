@@ -49,7 +49,7 @@ export interface Cyclone {
   code: string; // e.g. '02B' or 'AL092026'
   basin: CycloneBasin;
   status: CycloneStatus;
-  current: CycloneObservation;
+  current?: CycloneObservation; // missing when the storm has no stored positions
   history: TrackPoint[];
   forecastConfidenceScore?: number; // 0 - 100%
   satelliteImageUrl?: string;

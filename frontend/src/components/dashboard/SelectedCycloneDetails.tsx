@@ -45,7 +45,7 @@ export const SelectedCycloneDetails: React.FC<SelectedCycloneDetailsProps> = ({
         <div>
           <AlertCircle className="h-8 w-8 mx-auto text-amber-400 mb-2" />
           <p className="text-sm font-medium text-slate-200">{cyclone.name}</p>
-          <p className="text-xs text-slate-500 mt-1">No observation data available</p>
+          <p className="text-xs text-slate-500 mt-1">No position or wind data is stored for this storm</p>
         </div>
       </Card>
     );

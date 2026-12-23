@@ -14,12 +14,10 @@ export interface SatelliteImage {
   } | null;
 }
 
-/** Images from the live feed for one storm, newest first. Admin uploads have no capture time and are left out. */
-export async function getLiveSatelliteImages(stormId: string): Promise<SatelliteImage[]> {
+/** Satellite images of one storm, newest first. Admin uploads have no capture time and come last. */
+export async function getSatelliteImages(stormId: string): Promise<SatelliteImage[]> {
   const { items } = await apiGet<{ items: SatelliteImage[] }>(`/storms/${stormId}/satellite-images`, { items: [] });
-  return items
-    .filter((i) => i.captured_at_utc)
-    .sort((a, b) => b.captured_at_utc!.localeCompare(a.captured_at_utc!));
+  return [...items].sort((a, b) => (b.captured_at_utc ?? '').localeCompare(a.captured_at_utc ?? ''));
 }
 
 export function satelliteImageUrl(image: SatelliteImage): string {

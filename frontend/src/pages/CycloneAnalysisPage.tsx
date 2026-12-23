@@ -126,7 +126,7 @@ export const CycloneAnalysisPage: React.FC<CycloneAnalysisPageProps> = ({
               {selectedCyclone?.current ? formatWindSpeed(selectedCyclone.current.windSpeedKnots, windUnit) : 'N/A'}
             </div>
             <span className="text-[11px] text-slate-500">
-              {selectedCyclone?.current ? formatPressure(selectedCyclone.current.centralPressureHpa) : 'No active storm'}
+              {selectedCyclone?.current ? formatPressure(selectedCyclone.current.centralPressureHpa) : 'N/A'}
             </span>
           </Card>
         </div>
