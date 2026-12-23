@@ -405,22 +405,20 @@ export const MOCK_MODEL_PERFORMANCE: ModelPerformanceReport = {
 export interface HistoricalCycloneArchiveRecord {
   id: string;
   name: string;
-  year: number;
-  basin: string;
+  year: number | null;
+  basin: string; // IBTrACS code, such as NI
   peakCategory: string;
-  maxWindKnots: number;
-  minPressureHpa: number;
-  fatalitiesEstimate: string;
-  damageEstimateUsd: string;
-  durationDays: number;
+  maxWindKnots: number | null;
+  minPressureHpa: number | null;
+  durationDays: number | null;
 }
 
 export const MOCK_HISTORICAL_ARCHIVE: HistoricalCycloneArchiveRecord[] = [
-  { id: 'hist-amphan-2020', name: 'AMPHAN', year: 2020, basin: 'North Indian Ocean (NIO)', peakCategory: 'Super Cyclonic Storm', maxWindKnots: 140, minPressureHpa: 907, fatalitiesEstimate: '118', damageEstimateUsd: '$13.8B', durationDays: 6 },
-  { id: 'hist-fani-2019', name: 'FANI', year: 2019, basin: 'North Indian Ocean (NIO)', peakCategory: 'Extremely Severe Cyclonic Storm', maxWindKnots: 115, minPressureHpa: 932, fatalitiesEstimate: '89', damageEstimateUsd: '$8.1B', durationDays: 9 },
-  { id: 'hist-haiyan-2013', name: 'HAIYAN (YOLANDA)', year: 2013, basin: 'Western North Pacific (WPAC)', peakCategory: 'Super Cyclonic Storm', maxWindKnots: 170, minPressureHpa: 895, fatalitiesEstimate: '6,300+', damageEstimateUsd: '$4.58B', durationDays: 8 },
-  { id: 'hist-ian-2022', name: 'IAN', year: 2022, basin: 'North Atlantic (NATL)', peakCategory: 'Super Cyclonic Storm', maxWindKnots: 140, minPressureHpa: 937, fatalitiesEstimate: '161', damageEstimateUsd: '$113B', durationDays: 8 },
-  { id: 'hist-katrina-2005', name: 'KATRINA', year: 2005, basin: 'North Atlantic (NATL)', peakCategory: 'Super Cyclonic Storm', maxWindKnots: 150, minPressureHpa: 902, fatalitiesEstimate: '1,392', damageEstimateUsd: '$125B', durationDays: 9 },
-  { id: 'hist-idai-2019', name: 'IDAI', year: 2019, basin: 'South Indian Ocean (SIO)', peakCategory: 'Extremely Severe Cyclonic Storm', maxWindKnots: 105, minPressureHpa: 940, fatalitiesEstimate: '1,500+', damageEstimateUsd: '$3.0B', durationDays: 14 },
-  { id: 'hist-otis-2023', name: 'OTIS', year: 2023, basin: 'Eastern North Pacific (EPAC)', peakCategory: 'Super Cyclonic Storm', maxWindKnots: 145, minPressureHpa: 922, fatalitiesEstimate: '52', damageEstimateUsd: '$16B', durationDays: 4 },
+  { id: 'hist-amphan-2020', name: 'AMPHAN', year: 2020, basin: 'NI', peakCategory: 'Super Cyclonic Storm', maxWindKnots: 140, minPressureHpa: 907, durationDays: 6 },
+  { id: 'hist-fani-2019', name: 'FANI', year: 2019, basin: 'NI', peakCategory: 'Extremely Severe Cyclonic Storm', maxWindKnots: 115, minPressureHpa: 932, durationDays: 9 },
+  { id: 'hist-haiyan-2013', name: 'HAIYAN (YOLANDA)', year: 2013, basin: 'WP', peakCategory: 'Super Cyclonic Storm', maxWindKnots: 170, minPressureHpa: 895, durationDays: 8 },
+  { id: 'hist-ian-2022', name: 'IAN', year: 2022, basin: 'NA', peakCategory: 'Super Cyclonic Storm', maxWindKnots: 140, minPressureHpa: 937, durationDays: 8 },
+  { id: 'hist-katrina-2005', name: 'KATRINA', year: 2005, basin: 'NA', peakCategory: 'Super Cyclonic Storm', maxWindKnots: 150, minPressureHpa: 902, durationDays: 9 },
+  { id: 'hist-idai-2019', name: 'IDAI', year: 2019, basin: 'SI', peakCategory: 'Extremely Severe Cyclonic Storm', maxWindKnots: 105, minPressureHpa: 940, durationDays: 14 },
+  { id: 'hist-otis-2023', name: 'OTIS', year: 2023, basin: 'EP', peakCategory: 'Super Cyclonic Storm', maxWindKnots: 145, minPressureHpa: 922, durationDays: 4 },
 ];

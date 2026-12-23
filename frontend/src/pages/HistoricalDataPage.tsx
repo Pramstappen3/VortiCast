@@ -11,8 +11,19 @@ import {
 } from 'lucide-react';
 import { formatWindSpeed, formatPressure, getCategoryBadgeStyle } from '../utils/formatters';
 
+const BASINS: Record<string, string> = {
+  NI: 'North Indian Ocean',
+  SI: 'South Indian Ocean',
+  WP: 'Western North Pacific',
+  EP: 'Eastern North Pacific',
+  SP: 'South Pacific',
+  NA: 'North Atlantic',
+  SA: 'South Atlantic',
+};
+
 export const HistoricalDataPage: React.FC = () => {
   const [records, setRecords] = useState<HistoricalCycloneArchiveRecord[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBasin, setSelectedBasin] = useState('ALL');
 
@@ -21,30 +32,31 @@ export const HistoricalDataPage: React.FC = () => {
       try {
         const data = await cycloneService.getHistoricalArchive();
         setRecords(data);
+        setStatus('ready');
       } catch (err) {
         console.error('Failed to load historical data', err);
+        setStatus('failed');
       }
     }
     loadData();
   }, []);
 
   const filteredRecords = records.filter((r) => {
-    const matchesSearch = r.name.toLowerCase().includes(searchQuery.toLowerCase()) || r.year.toString().includes(searchQuery);
-    const matchesBasin = selectedBasin === 'ALL' || r.basin.includes(selectedBasin);
+    const matchesSearch = r.name.toLowerCase().includes(searchQuery.toLowerCase()) || String(r.year ?? '').includes(searchQuery);
+    const matchesBasin = selectedBasin === 'ALL' || r.basin === selectedBasin;
     return matchesSearch && matchesBasin;
   });
 
   const exportCsv = () => {
-    const headers = ['Name', 'Year', 'Basin', 'PeakCategory', 'MaxWindKnots', 'MinPressureHpa', 'Fatalities', 'DamageUSD'];
+    const headers = ['Name', 'Year', 'Basin', 'PeakCategory', 'MaxWindKnots', 'MinPressureHpa', 'DurationDays'];
     const rows = filteredRecords.map((r) => [
-      r.name,
+      `"${r.name.replace(/"/g, '""')}"`,
       r.year,
-      `"${r.basin}"`,
+      r.basin,
       `"${r.peakCategory}"`,
       r.maxWindKnots,
       r.minPressureHpa,
-      `"${r.fatalitiesEstimate}"`,
-      `"${r.damageEstimateUsd}"`,
+      r.durationDays,
     ]);
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
     const encodedUri = encodeURI(csvContent);
@@ -66,7 +78,7 @@ export const HistoricalDataPage: React.FC = () => {
             <span>Historical Cyclone Archive & Best-Track Database</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Curated archive of benchmark historical cyclone events for retrospective validation and climate reanalysis.
+            Every storm in the database, with the strongest wind and lowest pressure recorded for it. N/A means never recorded.
           </p>
         </div>
 
@@ -102,11 +114,11 @@ export const HistoricalDataPage: React.FC = () => {
               className="bg-navy-950 border border-slate-700/80 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-400"
             >
               <option value="ALL">All Basins</option>
-              <option value="North Indian Ocean">North Indian Ocean</option>
-              <option value="Western North Pacific">Western North Pacific</option>
-              <option value="North Atlantic">North Atlantic</option>
-              <option value="Eastern North Pacific">Eastern North Pacific</option>
-              <option value="South Indian Ocean">South Indian Ocean</option>
+              {Object.entries(BASINS)
+                .filter(([code]) => records.some((r) => r.basin === code))
+                .map(([code, name]) => (
+                  <option key={code} value={code}>{name}</option>
+                ))}
             </select>
           </div>
         </div>
@@ -119,20 +131,23 @@ export const HistoricalDataPage: React.FC = () => {
             <thead className="bg-navy-950/90 text-slate-400 uppercase tracking-wider text-[11px] border-b border-slate-800">
               <tr>
                 <th className="py-3 px-4">Storm / Cyclone</th>
-                <th className="py-3 px-4">Season</th>
+                <th className="py-3 px-4">Year</th>
                 <th className="py-3 px-4">Basin</th>
                 <th className="py-3 px-4">Peak Intensity</th>
                 <th className="py-3 px-4">Max Wind</th>
                 <th className="py-3 px-4">Min Pressure</th>
-                <th className="py-3 px-4">Duration</th>
-                <th className="py-3 px-4 text-right">Casualties / Damage</th>
+                <th className="py-3 px-4 text-right">Duration</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800 font-mono">
               {filteredRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-500 font-sans">
-                    No historical records match the filter criteria.
+                  <td colSpan={7} className="py-8 text-center text-slate-500 font-sans">
+                    {status === 'loading'
+                      ? 'Loading storms…'
+                      : status === 'failed'
+                        ? 'The storm records could not be loaded.'
+                        : 'No historical records match the filter criteria.'}
                   </td>
                 </tr>
               ) : (
@@ -145,10 +160,10 @@ export const HistoricalDataPage: React.FC = () => {
                         {item.name}
                       </td>
                       <td className="py-3.5 px-4 text-slate-300">
-                        {item.year}
+                        {item.year ?? 'N/A'}
                       </td>
                       <td className="py-3.5 px-4 font-sans text-slate-300">
-                        {item.basin}
+                        {BASINS[item.basin] ?? item.basin}
                       </td>
                       <td className="py-3.5 px-4">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-sans font-semibold border ${badge.bg} ${badge.text} ${badge.border}`}>
@@ -161,12 +176,8 @@ export const HistoricalDataPage: React.FC = () => {
                       <td className="py-3.5 px-4 text-amber-300">
                         {formatPressure(item.minPressureHpa)}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-400">
-                        {item.durationDays} days
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-sans">
-                        <span className="text-slate-300 font-semibold">{item.damageEstimateUsd}</span>
-                        <span className="text-slate-500 text-[10px] block">({item.fatalitiesEstimate} fatalities)</span>
+                      <td className="py-3.5 px-4 text-right text-slate-400">
+                        {item.durationDays == null ? 'N/A' : `${item.durationDays} days`}
                       </td>
                     </tr>
                   );

@@ -16,6 +16,8 @@ interface JavaStormDto {
   start_time: string | null;
   end_time: string | null;
   data_source: string;
+  max_wind_speed_kts: number | null;
+  min_central_pressure_mb: number | null;
 }
 
 interface JavaStormListResponse {
@@ -133,31 +135,32 @@ export const cycloneService = {
     return mapAnalyticsToCyclone(analytics);
   },
 
-  async getHistoricalArchive(basinFilter?: string, yearFilter?: number): Promise<HistoricalCycloneArchiveRecord[]> {
+  /** Every stored storm, newest first. Values that were never recorded are null. */
+  async getHistoricalArchive(): Promise<HistoricalCycloneArchiveRecord[]> {
     if (apiConfig.useMock) {
       return apiGet<HistoricalCycloneArchiveRecord[]>('/storms', MOCK_HISTORICAL_ARCHIVE);
     }
-    const params = new URLSearchParams({ limit: '100' });
-    if (basinFilter && basinFilter !== 'ALL') {
-      params.set('basin', basinFilter);
-    }
-    if (yearFilter) {
-      params.set('year', String(yearFilter));
-    }
-    const list = await apiGet<JavaStormListResponse>(`/storms?${params.toString()}`);
-    return list.items.map((s) => ({
-      id: String(s.id),
-      name: s.name || s.external_id,
-      year: s.start_time ? new Date(s.start_time).getUTCFullYear() : 0,
-      basin: s.basin as CycloneBasin,
-      peakCategory: s.data_source,
-      maxWindKnots: 0,
-      minPressureHpa: 0,
-      fatalitiesEstimate: '0',
-      damageEstimateUsd: '$0',
-      durationDays: 0,
-      summary: `${s.data_source} storm record (${s.external_id})`,
-    }));
+    const pageSize = 200;
+    const loadPage = (skip: number) => apiGet<JavaStormListResponse>(`/storms?limit=${pageSize}&skip=${skip}`);
+    const first = await loadPage(0);
+    const skips = Array.from({ length: Math.ceil(first.total / pageSize) - 1 }, (_, i) => (i + 1) * pageSize);
+    const rest = await Promise.all(skips.map(loadPage));
+    return [first, ...rest]
+      .flatMap((page) => page.items)
+      .sort((a, b) => (b.start_time ?? '').localeCompare(a.start_time ?? ''))
+      .map((s) => ({
+        id: String(s.id),
+        name: s.name || s.external_id,
+        year: s.start_time ? new Date(s.start_time).getUTCFullYear() : null,
+        basin: s.basin,
+        peakCategory: classifyWindCategory(s.max_wind_speed_kts),
+        maxWindKnots: s.max_wind_speed_kts,
+        minPressureHpa: s.min_central_pressure_mb,
+        durationDays:
+          s.start_time && s.end_time
+            ? Math.round((new Date(s.end_time).getTime() - new Date(s.start_time).getTime()) / 8_640_000) / 10
+            : null,
+      }));
   },
 
   async getAnalyticsOverview(): Promise<{

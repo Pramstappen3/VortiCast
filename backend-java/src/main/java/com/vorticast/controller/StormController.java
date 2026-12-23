@@ -13,6 +13,7 @@ import com.vorticast.entity.Storm;
 import com.vorticast.exception.ResourceNotFoundException;
 import com.vorticast.repository.ObservationRepository;
 import com.vorticast.repository.PredictionRepository;
+import com.vorticast.repository.StormPeak;
 import com.vorticast.repository.StormRepository;
 import com.vorticast.service.PredictionIntelligenceService;
 import com.vorticast.service.StormAnalysisService;
@@ -23,7 +24,10 @@ import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -92,8 +96,18 @@ public class StormController {
 
         return new StormListResponse(
             stormPage.getTotalElements(),
-            stormPage.getContent().stream().map(StormResponse::from).toList()
+            withPeaks(stormPage.getContent())
         );
+    }
+
+    private List<StormResponse> withPeaks(List<Storm> storms) {
+        if (storms.isEmpty()) {
+            return List.of();
+        }
+        Map<Integer, StormPeak> peaks = observationRepository.findPeaks(storms.stream().map(Storm::getId).toList())
+            .stream()
+            .collect(Collectors.toMap(StormPeak::stormId, Function.identity()));
+        return storms.stream().map(s -> StormResponse.from(s, peaks.get(s.getId()))).toList();
     }
 
     private static Specification<Storm> buildStormSpecification(
@@ -126,7 +140,7 @@ public class StormController {
     public StormResponse getStorm(@PathVariable Integer stormId) {
         Storm storm = stormRepository.findById(Objects.requireNonNull(stormId))
             .orElseThrow(() -> new ResourceNotFoundException("Storm", stormId));
-        return StormResponse.from(storm);
+        return withPeaks(List.of(storm)).getFirst();
     }
 
     @GetMapping("/{stormId}/observations")

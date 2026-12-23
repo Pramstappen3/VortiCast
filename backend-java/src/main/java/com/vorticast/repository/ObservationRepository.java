@@ -1,6 +1,7 @@
 package com.vorticast.repository;
 
 import com.vorticast.entity.Observation;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -13,6 +14,10 @@ import org.springframework.stereotype.Repository;
 public interface ObservationRepository extends JpaRepository<Observation, Integer> {
     List<Observation> findByStormIdOrderByTimestampUtcAsc(Integer stormId);
     long countByStormId(Integer stormId);
+
+    @Query("SELECT new com.vorticast.repository.StormPeak(o.storm.id, MAX(o.windSpeedKts), MIN(o.centralPressureMb)) "
+        + "FROM Observation o WHERE o.storm.id IN :stormIds GROUP BY o.storm.id")
+    List<StormPeak> findPeaks(@Param("stormIds") Collection<Integer> stormIds);
 
     @EntityGraph(attributePaths = "storm")
     Optional<Observation> findFirstByWindSpeedKtsIsNotNullOrderByWindSpeedKtsDescIdAsc();
