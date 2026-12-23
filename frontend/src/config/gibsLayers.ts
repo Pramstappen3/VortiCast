@@ -123,6 +123,22 @@ export function nearestLiveSatellite(satellites: LiveSatellite[], lon: number): 
   return distance(best) <= 65 ? best : null;
 }
 
+/**
+ * The newest day on or before `date` that a daily layer has images for, or null when there is none
+ * in the year before it. Satellites stop delivering without notice, so this asks NASA.
+ */
+export async function fetchNearestImageDate(layer: GibsLayerConfig, date: string): Promise<string | null> {
+  const yearBefore = new Date(`${date}T00:00:00Z`);
+  yearBefore.setUTCDate(yearBefore.getUTCDate() - 365);
+  const range = `${yearBefore.toISOString().slice(0, 10)}--${date}`;
+  const response = await fetch(`${GIBS_BASE_URL}/1.0.0/${layer.id}/default/${layer.tileMatrixSet}/all/${range}.xml`);
+  if (!response.ok) throw new Error(`NASA GIBS did not list the days of ${layer.id}`);
+  // For example: <Domain>2026-08-22/2026-10-05/P1D,2026-10-09/2026-12-02/P1D</Domain>
+  const domain = (await response.text()).match(/<Domain>([^<]*)<\/Domain>/)?.[1] ?? '';
+  const days = domain.match(/\d{4}-\d{2}-\d{2}/g) ?? [];
+  return days.length > 0 ? days.sort()[days.length - 1] : null;
+}
+
 export function buildGibsTileUrl(layer: GibsLayerConfig, date: string): string {
   return `${GIBS_BASE_URL}/${layer.id}/default/${date}/${layer.tileMatrixSet}/{z}/{y}/{x}.${layer.format}`;
 }

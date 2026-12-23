@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
-import { Cyclone } from '../types/cyclone';
+import React, { useState, useEffect, useMemo } from 'react';
+import { HistoricalCycloneArchiveRecord } from '../mocks/mockData';
+import { cycloneService } from '../services/cycloneService';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -10,52 +11,82 @@ import {
   Wind, 
   ExternalLink
 } from 'lucide-react';
-import { formatCoordinates, formatWindSpeed, formatPressure, getCategoryBadgeStyle } from '../utils/formatters';
+import { formatIsoDate, formatWindSpeed, formatPressure, getCategoryBadgeStyle } from '../utils/formatters';
+import { BASINS } from '../utils/basins';
 import { useNavigate } from 'react-router-dom';
 
+type SortField = 'name' | 'wind' | 'pressure' | 'lastSeen';
+
 interface LiveCyclonesPageProps {
-  cyclones: Cyclone[];
-  onSelectCyclone: (c: Cyclone) => void;
+  onOpenStorm: (id: string) => Promise<void>;
   windUnit: 'kt' | 'kmh' | 'mph';
 }
 
 export const LiveCyclonesPage: React.FC<LiveCyclonesPageProps> = ({
-  cyclones,
-  onSelectCyclone,
+  onOpenStorm,
   windUnit,
 }) => {
   const navigate = useNavigate();
+  const [storms, setStorms] = useState<HistoricalCycloneArchiveRecord[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [openingId, setOpeningId] = useState<string | null>(null);
+  const [openError, setOpenError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedBasin, setSelectedBasin] = useState('ALL');
-  const [sortField, setSortField] = useState<'wind' | 'pressure' | 'name'>('wind');
+  const [sortField, setSortField] = useState<SortField>('lastSeen');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
-  const filteredCyclones = useMemo(() => {
-    return cyclones
-      .filter((c) => {
-        const matchesSearch =
-          c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          c.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          c.basin.toLowerCase().includes(searchTerm.toLowerCase());
-        const matchesBasin = selectedBasin === 'ALL' || c.basin === selectedBasin;
-        return matchesSearch && matchesBasin;
+  useEffect(() => {
+    let current = true;
+    cycloneService
+      .getHistoricalArchive()
+      .then((all) => {
+        if (!current) return;
+        setStorms(all);
+        setStatus('ready');
       })
+      .catch(() => current && setStatus('failed'));
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  const openStorm = async (storm: HistoricalCycloneArchiveRecord) => {
+    if (openingId) return;
+    setOpeningId(storm.id);
+    setOpenError(null);
+    try {
+      await onOpenStorm(storm.id);
+      navigate('/');
+    } catch {
+      setOpenError(`${storm.name} could not be opened. Try again.`);
+      setOpeningId(null);
+    }
+  };
+
+  const filteredCyclones = useMemo(() => {
+    const wanted = searchTerm.trim().toLowerCase();
+    const direction = sortOrder === 'desc' ? -1 : 1;
+    const value = (s: HistoricalCycloneArchiveRecord) =>
+      ({ name: s.name, wind: s.maxWindKnots, pressure: s.minPressureHpa, lastSeen: s.lastSeen })[sortField] ?? null;
+    return storms
+      .filter(
+        (s) =>
+          (selectedBasin === 'ALL' || s.basin === selectedBasin) &&
+          [s.name, s.code, s.basin, BASINS[s.basin], s.year].some((v) => String(v ?? '').toLowerCase().includes(wanted))
+      )
       .sort((a, b) => {
-        let comp = 0;
-        if (sortField === 'wind') {
-          comp = (a.current?.windSpeedKnots ?? -1) - (b.current?.windSpeedKnots ?? -1);
-        } else if (sortField === 'pressure') {
-          comp = (a.current?.centralPressureHpa || 9999) - (b.current?.centralPressureHpa || 9999);
-        } else {
-          comp = a.name.localeCompare(b.name);
-        }
-        return sortOrder === 'desc' ? -comp : comp;
+        const x = value(a);
+        const y = value(b);
+        // Storms without a value go last in both directions.
+        if (x === null || y === null) return Number(x === null) - Number(y === null);
+        return direction * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y)));
       });
-  }, [cyclones, searchTerm, selectedBasin, sortField, sortOrder]);
+  }, [storms, searchTerm, selectedBasin, sortField, sortOrder]);
 
-  const basins = ['ALL', ...Array.from(new Set(cyclones.map((c) => c.basin)))];
+  const basins = ['ALL', ...Object.keys(BASINS).filter((code) => storms.some((s) => s.basin === code))];
 
-  const toggleSort = (field: 'wind' | 'pressure' | 'name') => {
+  const toggleSort = (field: SortField) => {
     if (sortField === field) {
       setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
     } else {
@@ -74,7 +105,7 @@ export const LiveCyclonesPage: React.FC<LiveCyclonesPageProps> = ({
             <span>Cyclones</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            The most recently added storms, from IBTrACS and manual entries. Most are no longer active.
+            Every storm in the database, newest first. Open one to see its track on the map. Most are no longer active.
           </p>
         </div>
 
@@ -93,7 +124,7 @@ export const LiveCyclonesPage: React.FC<LiveCyclonesPageProps> = ({
             <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Search by storm name, basin, code..."
+              placeholder="Search by storm name, year, basin, code..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full bg-navy-950 border border-slate-700/80 rounded-lg pl-9 pr-4 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
@@ -110,13 +141,17 @@ export const LiveCyclonesPage: React.FC<LiveCyclonesPageProps> = ({
             >
               {basins.map((basin) => (
                 <option key={basin} value={basin}>
-                  {basin === 'ALL' ? 'All Ocean Basins' : basin}
+                  {basin === 'ALL' ? 'All Ocean Basins' : BASINS[basin]}
                 </option>
               ))}
             </select>
           </div>
         </div>
       </Card>
+
+      {openError && (
+        <Card className="p-3 text-xs text-red-300 border-red-500/40">{openError}</Card>
+      )}
 
       {/* Cyclones Table */}
       <Card className="overflow-hidden">
@@ -131,20 +166,25 @@ export const LiveCyclonesPage: React.FC<LiveCyclonesPageProps> = ({
                   </div>
                 </th>
                 <th className="py-3 px-4">Basin</th>
-                <th className="py-3 px-4">Classification</th>
+                <th className="py-3 px-4">Peak Class</th>
                 <th className="py-3 px-4 cursor-pointer hover:text-slate-200" onClick={() => toggleSort('wind')}>
                   <div className="flex items-center gap-1.5">
-                    <span>Sustained Wind</span>
+                    <span>Peak Wind</span>
                     <ArrowUpDown className="h-3 w-3" />
                   </div>
                 </th>
                 <th className="py-3 px-4 cursor-pointer hover:text-slate-200" onClick={() => toggleSort('pressure')}>
                   <div className="flex items-center gap-1.5">
-                    <span>Pressure</span>
+                    <span>Lowest Pressure</span>
                     <ArrowUpDown className="h-3 w-3" />
                   </div>
                 </th>
-                <th className="py-3 px-4">Center Fix</th>
+                <th className="py-3 px-4 cursor-pointer hover:text-slate-200" onClick={() => toggleSort('lastSeen')}>
+                  <div className="flex items-center gap-1.5">
+                    <span>Last Position</span>
+                    <ArrowUpDown className="h-3 w-3" />
+                  </div>
+                </th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
@@ -152,19 +192,23 @@ export const LiveCyclonesPage: React.FC<LiveCyclonesPageProps> = ({
               {filteredCyclones.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-slate-500 font-sans">
-                    No cyclones match your filter criteria.
+                    {status === 'loading'
+                      ? 'Loading storms…'
+                      : status === 'failed'
+                        ? 'The storms could not be loaded.'
+                        : 'No cyclones match your filter criteria.'}
                   </td>
                 </tr>
               ) : (
                 filteredCyclones.map((cyclone) => {
-                  const badge = getCategoryBadgeStyle(cyclone.current?.category);
+                  const badge = getCategoryBadgeStyle(cyclone.peakCategory);
 
                   return (
                     <tr
                       key={cyclone.id}
                       className="hover:bg-slate-800/40 transition-colors cursor-pointer group"
                       onClick={() => {
-                        onSelectCyclone(cyclone);
+                        void openStorm(cyclone);
                       }}
                     >
                       <td className="py-3.5 px-4 font-sans">
@@ -174,21 +218,21 @@ export const LiveCyclonesPage: React.FC<LiveCyclonesPageProps> = ({
                         <div className="text-[10px] text-slate-500 font-mono">{cyclone.code}</div>
                       </td>
                       <td className="py-3.5 px-4 font-sans text-slate-300">
-                        {cyclone.basin}
+                        {BASINS[cyclone.basin] ?? cyclone.basin}
                       </td>
                       <td className="py-3.5 px-4">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-sans font-semibold border ${badge.bg} ${badge.text} ${badge.border}`}>
-                          {cyclone.current?.category ?? 'No data'}
+                          {cyclone.peakCategory}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-cyan-300 font-bold">
-                        {formatWindSpeed(cyclone.current?.windSpeedKnots, windUnit)}
+                        {formatWindSpeed(cyclone.maxWindKnots, windUnit)}
                       </td>
                       <td className="py-3.5 px-4 text-slate-300">
-                        {formatPressure(cyclone.current?.centralPressureHpa)}
+                        {formatPressure(cyclone.minPressureHpa)}
                       </td>
                       <td className="py-3.5 px-4 text-slate-300">
-                        {cyclone.current ? formatCoordinates(cyclone.current.lat, cyclone.current.lon) : 'N/A'}
+                        {cyclone.lastSeen ? `${cyclone.lastSeen.slice(0, 4)} ${formatIsoDate(cyclone.lastSeen)}` : 'N/A'}
                       </td>
                       <td className="py-3.5 px-4 text-right font-sans">
                         <Button
@@ -197,11 +241,10 @@ export const LiveCyclonesPage: React.FC<LiveCyclonesPageProps> = ({
                           icon={<ExternalLink className="h-3 w-3" />}
                           onClick={(e) => {
                             e.stopPropagation();
-                            onSelectCyclone(cyclone);
-                            navigate('/');
+                            void openStorm(cyclone);
                           }}
                         >
-                          View Track
+                          {openingId === cyclone.id ? 'Opening…' : 'View Track'}
                         </Button>
                       </td>
                     </tr>

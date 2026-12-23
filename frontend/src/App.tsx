@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './components/layout/Layout';
 import { DashboardPage } from './pages/DashboardPage';
@@ -22,8 +22,17 @@ import { Button } from './components/ui/Button';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 
 export const App: React.FC = () => {
-  const [cyclones, setCyclones] = useState<Cyclone[]>([]);
+  const [recentCyclones, setRecentCyclones] = useState<Cyclone[]>([]);
   const [selectedCyclone, setSelectedCyclone] = useState<Cyclone | null>(null);
+  // The menus and the map show the recent storms, plus an older one while it is selected.
+  const cyclones = useMemo(
+    () =>
+      selectedCyclone && !recentCyclones.some((c) => c.id === selectedCyclone.id)
+        ? [...recentCyclones, selectedCyclone]
+        : recentCyclones,
+    [recentCyclones, selectedCyclone]
+  );
+  const selectedId = useRef<string | null>(null);
   const [summaryStats, setSummaryStats] = useState<CycloneSummaryStats | null>(null);
   const [currentPrediction, setCurrentPrediction] = useState<PredictionRun | null>(null);
   const [predictionUpdates, setPredictionUpdates] = useState<PredictionUpdateDelta[]>([]);
@@ -57,14 +66,19 @@ export const App: React.FC = () => {
       ]);
 
       setSummaryStats(statsRes);
-      setCyclones(cyclonesRes);
+      setRecentCyclones(cyclonesRes);
 
       // 2. Select initial or preserved cyclone
-      let current = selectedCyclone;
-      if (!current || !cyclonesRes.some((c) => c.id === current?.id)) {
-        current = cyclonesRes[0] || null;
-        setSelectedCyclone(current);
+      const wantedId = selectedId.current;
+      let current = cyclonesRes.find((c) => c.id === wantedId) ?? null;
+      if (!current && wantedId) {
+        // An older storm that was opened from the Cyclones page. It may have been deleted since.
+        current = await cycloneService.getCycloneById(wantedId).catch(() => null);
       }
+      if (selectedId.current !== wantedId) return; // another storm was picked meanwhile
+      current = current ?? cyclonesRes[0] ?? null;
+      selectedId.current = current?.id ?? null;
+      setSelectedCyclone(current);
 
       // 3. If a cyclone is selected, load its trajectory prediction and updates
       if (current) {
@@ -72,6 +86,7 @@ export const App: React.FC = () => {
           predictionService.getPredictionForCyclone(current.id),
           predictionService.getRecentPredictionUpdates(current.id),
         ]);
+        if (selectedId.current !== current.id) return;
         setCurrentPrediction(predRes);
         setPredictionUpdates(updatesRes);
       } else {
@@ -93,19 +108,29 @@ export const App: React.FC = () => {
 
   // Whenever selected cyclone changes, fetch its corresponding forecast trajectory & updates
   const handleSelectCyclone = async (cyclone: Cyclone) => {
+    selectedId.current = cyclone.id;
     setSelectedCyclone(cyclone);
     try {
       const [pred, updates] = await Promise.all([
         predictionService.getPredictionForCyclone(cyclone.id),
         predictionService.getRecentPredictionUpdates(cyclone.id),
       ]);
+      if (selectedId.current !== cyclone.id) return;
       setCurrentPrediction(pred);
       setPredictionUpdates(updates);
     } catch (err) {
       console.error('[VortiCast] Error fetching prediction for cyclone:', cyclone.id, err);
+      if (selectedId.current !== cyclone.id) return;
       setCurrentPrediction(null);
       setPredictionUpdates([]);
     }
+  };
+
+  // Loads the full track of any stored storm, then selects it
+  const handleOpenStorm = async (id: string) => {
+    const cyclone = recentCyclones.find((c) => c.id === id) ?? (await cycloneService.getCycloneById(id));
+    if (!cyclone) throw new Error('Storm not found');
+    void handleSelectCyclone(cyclone);
   };
 
   if (error && cyclones.length === 0) {
@@ -167,8 +192,7 @@ export const App: React.FC = () => {
             path="/cyclones"
             element={
               <LiveCyclonesPage
-                cyclones={cyclones}
-                onSelectCyclone={handleSelectCyclone}
+                onOpenStorm={handleOpenStorm}
                 windUnit={windUnit}
               />
             }
