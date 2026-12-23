@@ -30,11 +30,34 @@ def _parse_float(val: str | None) -> float | None:
     return None if math.isnan(parsed) else parsed
 
 
+def _usa_reading_is_observed(row: dict[str, str | None]) -> bool:
+    """True unless IBTrACS flags the US agency's values as interpolated.
+
+    The first IFLAG character describes the US values, and "O" marks an original report. The
+    3-hourly values in between are midpoints of their neighbours, so they contain future data.
+    """
+    flag = (row.get("IFLAG") or "").strip()
+    return not flag or flag[0] == "O"
+
+
+def _reading(row: dict[str, str | None], quantity: str, fallback_column: str) -> tuple[float | None, str]:
+    """Returns the official (WMO) value, or an observed US value when the official one is blank."""
+    official = _parse_float(row.get(f"WMO_{quantity}"))
+    if official is not None:
+        return official, "WMO"
+    usa = _parse_float(row.get(f"USA_{quantity}"))
+    if usa is not None and _usa_reading_is_observed(row):
+        return usa, "USA"
+    other = _parse_float(row.get(fallback_column))
+    return other, "" if other is None else "OTHER"
+
+
 def clean_ibtracs_csv(input_csv: Path, output_csv: Path) -> dict[str, Any]:
     """Cleans raw IBTrACS CSV and writes standardized rows preserving storm identity."""
     raw_rows = 0
     invalid_rows = 0
     duplicate_rows = 0
+    usa_wind_rows = 0
     storms: dict[str, list[dict[str, Any]]] = {}
     seen_keys: set[tuple[str, datetime]] = set()
 
@@ -57,6 +80,10 @@ def clean_ibtracs_csv(input_csv: Path, output_csv: Path) -> dict[str, Any]:
                 invalid_rows += 1
                 continue
 
+            # IBTrACS keeps tracks continuous across the date line by writing longitudes up to 360.
+            if lon is not None and 180.0 < lon <= 360.0:
+                lon = round(lon - 360.0, 4)
+
             if lat is None or lon is None or not (-90.0 <= lat <= 90.0) or not (-180.0 <= lon <= 180.0):
                 invalid_rows += 1
                 continue
@@ -67,12 +94,14 @@ def clean_ibtracs_csv(input_csv: Path, output_csv: Path) -> dict[str, Any]:
                 continue
             seen_keys.add(key)
 
-            wind = _parse_float(row.get("WMO_WIND") or row.get("USA_WIND") or row.get("wind_speed_kts"))
+            wind, wind_source = _reading(row, "WIND", "wind_speed_kts")
             if wind is not None and wind < 0:
-                wind = None
-            pres = _parse_float(row.get("WMO_PRES") or row.get("USA_PRES") or row.get("central_pressure_mb"))
+                wind, wind_source = None, ""
+            pres, _ = _reading(row, "PRES", "central_pressure_mb")
             if pres is not None and pres <= 0:
                 pres = None
+            if wind_source == "USA":
+                usa_wind_rows += 1
 
             storms.setdefault(sid, []).append({
                 "SID": sid,
@@ -83,12 +112,13 @@ def clean_ibtracs_csv(input_csv: Path, output_csv: Path) -> dict[str, Any]:
                 "LON": lon,
                 "WMO_WIND": "" if wind is None else wind,
                 "WMO_PRES": "" if pres is None else pres,
+                "WIND_SOURCE": wind_source,
                 "_ts": ts,
             })
 
     output_csv.parent.mkdir(parents=True, exist_ok=True)
     clean_rows = 0
-    fieldnames = ["SID", "NAME", "BASIN", "ISO_TIME", "LAT", "LON", "WMO_WIND", "WMO_PRES"]
+    fieldnames = ["SID", "NAME", "BASIN", "ISO_TIME", "LAT", "LON", "WMO_WIND", "WMO_PRES", "WIND_SOURCE"]
     with output_csv.open("w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
@@ -105,6 +135,7 @@ def clean_ibtracs_csv(input_csv: Path, output_csv: Path) -> dict[str, Any]:
         "clean_rows": clean_rows,
         "invalid_rows": invalid_rows,
         "duplicate_rows": duplicate_rows,
+        "wind_rows_from_usa": usa_wind_rows,
         "unique_storms": len(storms),
     }
     summary_path = output_csv.with_suffix(".summary.json")

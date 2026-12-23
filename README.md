@@ -206,7 +206,7 @@ VortiCast ingests historical best-track data from **NOAA IBTrACS** ([NOAA NCEI I
    ```bash
    python src/preprocessing/ibtracs_acquisition.py
    ```
-2. **Clean** it into a processed CSV. This drops rows with invalid coordinates and duplicate storm/time pairs, normalizes timestamps to UTC, and blanks out impossible wind and pressure values:
+2. **Clean** it into a processed CSV. This drops rows with invalid coordinates and duplicate storm/time pairs, normalizes timestamps to UTC, and blanks out impossible wind and pressure values. Blank official (WMO) readings are filled from the US agency's reading when IBTrACS marks it as an original report; the interpolated 3-hourly values are not used, because they contain later data. `WIND_SOURCE` records where each wind came from:
    ```bash
    python src/preprocessing/ibtracs_cleaner.py \
      --input data/raw/ibtracs.last3years.list.v04r01.csv \
@@ -240,6 +240,8 @@ Two versions exist. The ML service serves v2.0.0 unless `VORTICAST_MODEL_VERSION
 | v2.0.0 as served, with gaps filled | 180.6 km | 11.41 kt |
 
 IBTrACS often has no wind or pressure on every second row. When serving forecasts, the ML service fills gaps in the last two rows from readings within 24 hours (`ml-service/app/ml/gap_filling.py`). The training and evaluation scripts do not, so they reproduce the first two rows. When the latest wind is missing, gap filling cuts wind MAE from 24.0 to 10.8 kt (73 held-out samples).
+
+These rows were measured on data cleaned before US readings were recovered, and v2.0.0 was trained on that data. With recovered readings as input, the same v2.0.0 model has a wind MAE of 11.42 kt against official winds (1,286 samples). Against recovered winds it is 11.19 kt, down from 25.92 kt (1,817 samples). Track error is 181.0 km on the same forecasts. A retrained model was not clearly better (-0.12 kt, 95% range -0.25 to +0.03), so v2.0.0 is still served. Rerunning the training or evaluation scripts on newly cleaned data will give different numbers from this table.
 
 > **24-hour forecasts only.** Both versions ignore the requested horizon, so the API rejects anything other than 24 with `UNSUPPORTED_FORECAST_HORIZON` (400) until a model is trained for other horizons.
 
