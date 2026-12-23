@@ -1,6 +1,7 @@
 package com.vorticast.dto.response;
 
 import com.vorticast.entity.Storm;
+import com.vorticast.repository.StormPeak;
 import java.time.Instant;
 
 public record StormResponse(
@@ -11,10 +12,13 @@ public record StormResponse(
     Instant startTime,
     Instant endTime,
     String dataSource,
+    Double maxWindSpeedKts,
+    Double minCentralPressureMb,
     Instant createdAt,
     Instant updatedAt
 ) {
-    public static StormResponse from(Storm s) {
+    /** {@code peak} is null for a storm without observations. */
+    public static StormResponse from(Storm s, StormPeak peak) {
         return new StormResponse(
             s.getId(),
             s.getExternalId(),
@@ -23,6 +27,8 @@ public record StormResponse(
             s.getStartTime(),
             s.getEndTime(),
             s.getDataSource(),
+            peak != null ? peak.maxWindSpeedKts() : null,
+            peak != null ? peak.minCentralPressureMb() : null,
             s.getCreatedAt(),
             s.getUpdatedAt()
         );

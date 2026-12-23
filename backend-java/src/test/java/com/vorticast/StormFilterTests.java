@@ -4,6 +4,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.vorticast.entity.Observation;
 import com.vorticast.entity.Storm;
 import com.vorticast.repository.DataIngestionRunRepository;
 import com.vorticast.repository.ObservationRepository;
@@ -161,5 +162,34 @@ class StormFilterTests {
             .andExpect(jsonPath("$.total").value(2))
             .andExpect(jsonPath("$.items[0].name").value("OTIS"))
             .andExpect(jsonPath("$.items[1].name").value("FREDDY"));
+    }
+
+    @Test
+    void listShowsRecordedPeaksAndLeavesUnknownOnesEmpty() throws Exception {
+        Storm otis = stormRepository.findAll().stream().filter(s -> "OTIS".equals(s.getName())).findFirst().orElseThrow();
+        observe(otis, "2023-10-24T00:00:00Z", 60.0, 994.0);
+        observe(otis, "2023-10-25T03:00:00Z", 145.0, 922.0);
+        observe(otis, "2023-10-25T06:00:00Z", null, null);
+
+        mockMvc.perform(get("/api/v1/storms?search=OTIS"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].max_wind_speed_kts").value(145.0))
+            .andExpect(jsonPath("$.items[0].min_central_pressure_mb").value(922.0));
+        mockMvc.perform(get("/api/v1/storms/" + otis.getId()))
+            .andExpect(jsonPath("$.max_wind_speed_kts").value(145.0));
+        mockMvc.perform(get("/api/v1/storms?search=BERYL"))
+            .andExpect(jsonPath("$.items[0].name").value("BERYL"))
+            .andExpect(jsonPath("$.items[0].max_wind_speed_kts").isEmpty());
+    }
+
+    private void observe(Storm storm, String time, Double windKts, Double pressureMb) {
+        Observation o = new Observation();
+        o.setStorm(storm);
+        o.setTimestampUtc(Instant.parse(time));
+        o.setLatitude(15.0);
+        o.setLongitude(-99.0);
+        o.setWindSpeedKts(windKts);
+        o.setCentralPressureMb(pressureMb);
+        observationRepository.save(o);
     }
 }

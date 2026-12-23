@@ -39,7 +39,7 @@ export function compassDirection(
   return COMPASS[Math.round(bearing / 45) % 8];
 }
 
-export function formatPressure(hpa?: number): string {
+export function formatPressure(hpa?: number | null): string {
   if (hpa === undefined || hpa === null) return 'N/A';
   return `${hpa} hPa`;
 }
