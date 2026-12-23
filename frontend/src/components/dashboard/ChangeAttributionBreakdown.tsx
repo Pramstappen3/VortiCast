@@ -1,13 +1,14 @@
 import React from 'react';
 import { ChangeAttribution } from '../../types/prediction';
+import { theme } from '../../config/theme';
 
 interface ChangeAttributionBreakdownProps {
   attribution: ChangeAttribution;
   totalWindChangeKts: number;
 }
 
-const INCREASE = '#e66767';
-const DECREASE = '#3987e5';
+const INCREASE = theme.increase;
+const DECREASE = theme.decrease;
 
 const signed = (value: number, digits = 1): string => {
   const text = Math.abs(value).toFixed(digits);

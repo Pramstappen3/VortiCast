@@ -147,7 +147,7 @@ export const TrackPredictionPage: React.FC<TrackPredictionPageProps> = ({
                     onClick={() => setSelectedLeadHour(pt.leadTimeHours)}
                     className={`p-2.5 rounded-lg border text-left transition-all ${
                       isSelected
-                        ? 'bg-cyan-500/15 border-cyan-400 shadow-glow-cyan text-white'
+                        ? 'bg-cyan-500/15 border-cyan-400 shadow-glow-cyan text-slate-100'
                         : 'bg-navy-950/80 border-slate-800 text-slate-400 hover:border-slate-700'
                     }`}
                   >

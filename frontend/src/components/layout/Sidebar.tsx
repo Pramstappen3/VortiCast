@@ -45,13 +45,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onCloseMobile }) => {
 
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 w-64 bg-navy-900 border-r border-slate-800/80 flex flex-col transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:z-auto',
+          'fixed inset-y-0 left-0 z-50 radar-scale w-64 bg-rack border-r border-slate-800/80 flex flex-col transition-transform duration-200 ease-in-out lg:translate-x-0 lg:relative lg:z-auto',
           isOpen ? 'translate-x-0' : '-translate-x-full'
         )}
       >
         {/* Brand Header */}
-        <div className="h-16 flex items-center px-6 border-b border-slate-800/80 gap-3">
-          <div className="h-9 w-9 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shadow-glow-cyan">
+        <div className="h-16 flex items-center px-6 border-b border-black/60 gap-3">
+          <div className="h-9 w-9 rounded-lg bg-navy-950 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shadow-glow-cyan">
             <ShieldAlert className="h-5 w-5" />
           </div>
           <div>
@@ -81,7 +81,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onCloseMobile }) => {
                     'group flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150',
                     isActive
                       ? 'bg-cyan-500/10 text-cyan-300 border-l-2 border-cyan-400 pl-2.5 font-semibold'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-rack-dark'
                   )
                 }
               >
@@ -99,7 +99,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onCloseMobile }) => {
         </div>
 
         {/* System Status in Footer */}
-        <div className="p-4 border-t border-slate-800/80 bg-navy-950/50">
+        <div className="p-4 border-t border-black/60 bg-rack-dark">
           <div className="flex items-center gap-2.5">
             <span className="relative flex h-2.5 w-2.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>

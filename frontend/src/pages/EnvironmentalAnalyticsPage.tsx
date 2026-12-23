@@ -35,6 +35,7 @@ import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Skeleton } from '../components/ui/Skeleton';
 import { formatIsoDate } from '../utils/formatters';
+import { theme } from '../config/theme';
 
 interface EnvironmentalAnalyticsPageProps {
   cyclones: Cyclone[];
@@ -309,13 +310,13 @@ export const EnvironmentalAnalyticsPage: React.FC<EnvironmentalAnalyticsPageProp
             {quality && quality.total_features > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={completenessData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
-                  <XAxis dataKey="name" stroke="#94A3B8" fontSize={11} />
-                  <YAxis stroke="#94A3B8" fontSize={11} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} />
+                  <XAxis dataKey="name" stroke={theme.ink} fontSize={11} />
+                  <YAxis stroke={theme.ink} fontSize={11} />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#0F172A', borderColor: '#334155', color: '#F8FAFC' }}
+                    contentStyle={{ backgroundColor: theme.sheet, borderColor: theme.sheetBorder, color: theme.text }}
                   />
-                  <Bar dataKey="count" fill="#22D3EE" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="count" fill={theme.forecast} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
@@ -335,15 +336,15 @@ export const EnvironmentalAnalyticsPage: React.FC<EnvironmentalAnalyticsPageProp
             {quality && quality.total_features > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={mappingQualityData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
-                  <XAxis dataKey="quality" stroke="#94A3B8" fontSize={11} />
-                  <YAxis stroke="#94A3B8" fontSize={11} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} />
+                  <XAxis dataKey="quality" stroke={theme.ink} fontSize={11} />
+                  <YAxis stroke={theme.ink} fontSize={11} />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#0F172A', borderColor: '#334155', color: '#F8FAFC' }}
+                    contentStyle={{ backgroundColor: theme.sheet, borderColor: theme.sheetBorder, color: theme.text }}
                   />
                   <Legend />
-                  <Bar dataKey="SST" fill="#FB923C" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="TCHP" fill="#22D3EE" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="SST" fill={theme.secondBar} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="TCHP" fill={theme.forecast} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
