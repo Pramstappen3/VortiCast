@@ -11,6 +11,7 @@ from torchvision import models
 from app.services.satellite_classifier import (
     T_NUMBER_CLASSES,
     SatelliteClassifier,
+    pad_to_square,
     SatelliteModelUnavailableError,
 )
 
@@ -58,3 +59,11 @@ def test_missing_member_stops_the_ensemble(tmp_path, image):
     for _ in range(2):
         with pytest.raises(SatelliteModelUnavailableError):
             classifier.predict(image)
+
+
+def test_wide_images_are_padded_not_stretched():
+    padded = pad_to_square(Image.new("RGB", (400, 200), (200, 200, 200)))
+    assert padded.size == (224, 224)
+    assert padded.getpixel((112, 10)) == (0, 0, 0)
+    assert padded.getpixel((112, 112)) == (200, 200, 200)
+    assert padded.getpixel((112, 213)) == (0, 0, 0)
