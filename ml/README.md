@@ -238,6 +238,23 @@ ml/.venv/bin/python -m src.training.image_classification.tcir_comparison validat
 ml/.venv/bin/python -m src.training.image_classification.tcir_comparison ensemble
 ```
 
+#### Attempt to raise macro-F1 (24 December 2026)
+Nine recipes, including the current one, were compared by five-fold cross-validation on the 1,015 training and validation photos, with no storm in two folds. The new ones covered mirroring and rotation, larger images, ordered classes, EfficientNetV2-S, ConvNeXt-Tiny and NASA GIBS images. The rules, and the changes made to them along the way, are in `ml/evaluation_reports/satellite_f1/pass_mark.md`.
+
+| Average of three models | Macro-F1 | Accuracy | Within one class |
+| :--- | ---: | ---: | ---: |
+| Current recipe | 0.391 | 0.490 | 0.866 |
+| ConvNeXt-Tiny, trained on NASA images first | 0.402 | 0.495 | 0.903 |
+
+The macro-F1 gain of 0.012 has a 95% interval of -0.026 to +0.054, so **no recipe clearly beat the current one**. The test photos were not used and the served models did not change. These scores are not comparable with the test-split table above, because the photos differ.
+
+The NASA images come from the collector on the `feat/nasa-colour-training` branch. With them in `ml/datasets/processed/gibs/`:
+```bash
+export PYTHONPATH=ml
+ml/.venv/bin/python -m src.training.image_classification.f1_experiments baseline convnext_nasa_first --seeds 1 2 3
+ml/.venv/bin/python -m src.training.image_classification.f1_experiments convnext_nasa_first --seeds 1 2 3 --judge
+```
+
 ---
 
 ## 9. Running Tests

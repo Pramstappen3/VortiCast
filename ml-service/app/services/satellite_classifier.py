@@ -11,7 +11,7 @@ from typing import Tuple
 
 import torch
 import torch.nn as nn
-from PIL import Image
+from PIL import Image, ImageOps
 from torchvision import models, transforms
 
 logger = logging.getLogger(__name__)
@@ -22,8 +22,14 @@ MODEL_NAME = "efficientnet_b0"
 SINGLE_MODEL_VERSION = "1.0.0-finetuned"
 ENSEMBLE_MODEL_VERSION = "1.1.0-ensemble"
 
+
+def pad_to_square(image: Image.Image) -> Image.Image:
+    """Same step as in ml/src/preprocessing/satellite_preprocessor.py, so uploads look like the training images."""
+    return ImageOps.pad(image.convert("RGB"), (224, 224), method=Image.Resampling.LANCZOS, color=(0, 0, 0))
+
+
 _EVAL_TRANSFORM = transforms.Compose([
-    transforms.Resize((224, 224), interpolation=transforms.InterpolationMode.BILINEAR),
+    transforms.Lambda(pad_to_square),
     transforms.ToTensor(),
     transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
 ])
@@ -92,8 +98,7 @@ class SatelliteClassifier:
 
         try:
             with Image.open(io.BytesIO(image_bytes)) as img:
-                rgb = img.convert("RGB")
-                tensor = _EVAL_TRANSFORM(rgb).unsqueeze(0).to(self._device)
+                tensor = _EVAL_TRANSFORM(img).unsqueeze(0).to(self._device)
         except Exception as exc:
             raise ValueError("Invalid or corrupted image data.") from exc
 
