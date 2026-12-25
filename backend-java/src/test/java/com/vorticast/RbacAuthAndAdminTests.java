@@ -104,6 +104,12 @@ class RbacAuthAndAdminTests {
     }
 
     @Test
+    void userManagementIsRemoved() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/users").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void unauthenticatedAndUserRoleBlockedFromAdminEndpoints() throws Exception {
         mockMvc.perform(post("/api/v1/admin/cyclones")
                 .contentType(MediaType.APPLICATION_JSON)

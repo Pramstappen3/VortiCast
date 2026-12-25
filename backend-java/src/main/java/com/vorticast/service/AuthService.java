@@ -33,28 +33,6 @@ public class AuthService {
     }
 
     @Transactional
-    public UserAccount registerUser(String username, String rawPassword, String displayName) {
-        String cleanUsername = username != null ? username.trim().toLowerCase() : "";
-        if (cleanUsername.length() < 3 || cleanUsername.length() > 64) {
-            throw new IllegalArgumentException("Username must be between 3 and 64 characters.");
-        }
-        if (rawPassword == null || rawPassword.length() < 8) {
-            throw new IllegalArgumentException("Password must be at least 8 characters.");
-        }
-        if (userRepository.existsByUsername(cleanUsername)) {
-            throw new IllegalArgumentException("Username '" + cleanUsername + "' is already taken.");
-        }
-        UserAccount user = new UserAccount();
-        user.setUsername(cleanUsername);
-        user.setPasswordHash(passwordEncoder.encode(rawPassword));
-        // Public registration always assigns USER role; never trust client-supplied roles.
-        user.setRole("USER");
-        user.setDisplayName(displayName != null && !displayName.isBlank() ? displayName.trim() : cleanUsername);
-        user.setActive(true);
-        return userRepository.save(user);
-    }
-
-    @Transactional
     public UserAccount provisionAccount(String username, String rawPassword, String role, String displayName) {
         String cleanUsername = username.trim().toLowerCase();
         Optional<UserAccount> existing = userRepository.findByUsername(cleanUsername);

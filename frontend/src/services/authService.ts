@@ -47,19 +47,6 @@ export const authService = {
     return data as LoginResponse;
   },
 
-  async register(username: string, password: string, displayName?: string): Promise<AuthUser> {
-    const res = await fetch(`${apiConfig.baseUrl}/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password, display_name: displayName }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data?.message || 'Registration failed');
-    }
-    return data as AuthUser;
-  },
-
   async me(): Promise<AuthUser> {
     const res = await fetch(`${apiConfig.baseUrl}/auth/me`, {
       headers: { ...this.authHeaders() },
