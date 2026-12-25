@@ -172,6 +172,7 @@ docker compose up -d --build
 Optional values in the root `.env`:
 - `VORTICAST_AUTH_ADMIN_USERNAME` and `VORTICAST_AUTH_ADMIN_PASSWORD` create the first administrator on startup.
 - `VORTICAST_INTERNAL_IMPORT_TOKEN` enables ingestion.
+- `GROQ_API_KEY` lets the **Ask VortiCast** chat write its answers with a language model on [Groq](https://console.groq.com). The backend looks up the storms and forecasts itself (`POST /api/v1/chat`) and sends them with the question, so the key never reaches the browser. Without a key, or when Groq does not answer, the chat shows the stored facts. Chats are not stored by VortiCast.
 
 The compose file starts PostgreSQL, the ML service, the Java backend, and the frontend. It mounts `ml/saved_models/` read-only into the ML service. Uploaded satellite images are kept in the `satellite_uploads` volume, which `docker compose down -v` deletes.
 

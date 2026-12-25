@@ -42,7 +42,8 @@ async function request<T>(
   method: 'GET' | 'POST',
   endpoint: string,
   body?: unknown,
-  fallbackMockData?: T
+  fallbackMockData?: T,
+  timeoutMs = apiConfig.timeoutMs
 ): Promise<T> {
   if (apiConfig.useMock && fallbackMockData !== undefined) {
     await new Promise((resolve) => setTimeout(resolve, 150));
@@ -50,7 +51,7 @@ async function request<T>(
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), apiConfig.timeoutMs);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const url = `${apiConfig.baseUrl.replace(/\/$/, '')}/${endpoint.replace(/^\//, '')}`;
@@ -92,6 +93,6 @@ export async function apiGet<T>(endpoint: string, fallbackMockData?: T): Promise
   return request<T>('GET', endpoint, undefined, fallbackMockData);
 }
 
-export async function apiPost<TReq, TRes>(endpoint: string, body: TReq): Promise<TRes> {
-  return request<TRes>('POST', endpoint, body);
+export async function apiPost<TReq, TRes>(endpoint: string, body: TReq, timeoutMs?: number): Promise<TRes> {
+  return request<TRes>('POST', endpoint, body, undefined, timeoutMs);
 }

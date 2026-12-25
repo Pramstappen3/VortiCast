@@ -19,6 +19,10 @@ public interface ObservationRepository extends JpaRepository<Observation, Intege
         + "FROM Observation o WHERE o.storm.id IN :stormIds GROUP BY o.storm.id")
     List<StormPeak> findPeaks(@Param("stormIds") Collection<Integer> stormIds);
 
+    /** Storm id and the time of its last observation, latest first. */
+    @Query("SELECT o.storm.id, MAX(o.timestampUtc) FROM Observation o GROUP BY o.storm.id ORDER BY MAX(o.timestampUtc) DESC")
+    List<Object[]> findLastObservationTimes();
+
     @EntityGraph(attributePaths = "storm")
     Optional<Observation> findFirstByWindSpeedKtsIsNotNullOrderByWindSpeedKtsDescIdAsc();
 

@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { TopNav } from './TopNav';
+import { ChatPanel } from '../chat/ChatPanel';
 import { Cyclone } from '../../types/cyclone';
 
 interface LayoutProps {
   cyclones: Cyclone[];
   selectedCyclone: Cyclone | null;
   onSelectCyclone: (c: Cyclone) => void;
+  onOpenStorm: (id: string) => Promise<void>;
   onRefresh?: () => void;
   isRefreshing?: boolean;
 }
@@ -16,6 +18,7 @@ export const Layout: React.FC<LayoutProps> = ({
   cyclones,
   selectedCyclone,
   onSelectCyclone,
+  onOpenStorm,
   onRefresh,
   isRefreshing,
 }) => {
@@ -44,6 +47,8 @@ export const Layout: React.FC<LayoutProps> = ({
           <Outlet />
         </main>
       </div>
+
+      <ChatPanel selectedCyclone={selectedCyclone} onOpenStorm={onOpenStorm} />
     </div>
   );
 };

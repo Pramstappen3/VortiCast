@@ -1,0 +1,9 @@
+ABOUT VORTICAST
+- Forecasts: ridge regression on the last two observations, giving position and wind 24 hours ahead. No sea temperature or wind shear is used.
+- Track accuracy on held-out storms: mean error 181 km at 24 h (6,211 forecasts), against 196 km for simply continuing the storm's last motion.
+- Wind accuracy on held-out storms: mean error 11.3 knots (3,211 forecasts), against 12.6 knots for assuming no change. Rapid strengthening is almost never predicted.
+- Satellite classifier (experimental): an average of three EfficientNet-B0 networks chooses one of eight T-number classes. On 177 test photos: 45.8% exactly right, 87.0% within one class, macro F1 0.406.
+- Data: best tracks from NOAA IBTrACS, recent positions from a live feed, satellite pictures from NASA GIBS. Winds are in knots; agencies average them over 1 or 10 minutes.
+- T-number (Dvorak technique): storm strength judged from cloud patterns in satellite pictures. Typical winds: T2 30 knots, T3 45, T4 65, T5 90, T6 115, T7 140, T8 170.
+- Pages: Overview (map and forecast), Cyclones (all storms), Track Prediction, Cyclone Analysis (compare storms), Env Analytics, Historical Data, Model Performance, Prediction Updates (why forecasts changed).
+- It is a research and teaching prototype, not a warning system.
