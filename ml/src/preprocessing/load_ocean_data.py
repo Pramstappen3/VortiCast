@@ -19,7 +19,6 @@ import io
 import json
 import math
 import os
-import sys
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -27,7 +26,6 @@ from pathlib import Path
 
 import h5py
 import requests
-from scipy.io import netcdf_file
 
 OISST = "https://www.ncei.noaa.gov/data/sea-surface-temperature-optimum-interpolation/v2.1/access/avhrr"
 AOML = "https://cwcgom.aoml.noaa.gov/erddap/griddap/aomlTCHP"
@@ -84,7 +82,7 @@ def cells_by_day(points: Path, offset: float) -> dict[datetime, set[tuple[float,
 
 def read_sst(day: datetime, cells: set) -> list | None:
     for suffix in ("", "_preliminary"):
-        r = requests.get(f"{OISST}/{day:%Y%m}/oisst-avhrr-v02r01.{day:%Y%m%d}{suffix}.nc", timeout=60)
+        r = requests.get(f"{OISST}/{day:%Y%m}/oisst-avhrr-v02r01.{day:%Y%m%d}{suffix}.nc", timeout=(5, 60))
         if r.status_code == 404:
             continue
         r.raise_for_status()
@@ -101,6 +99,8 @@ def read_sst(day: datetime, cells: set) -> list | None:
 
 
 def read_tchp(day: datetime, cells: set) -> list | None:
+    from scipy.io import netcdf_file  # only needed here, and the live feed runs without it
+
     query = f"Tropical_Cyclone_Heat_Potential[({day:%Y-%m-%dT12:00:00Z})][(-90):(90)][(-180):(180)]"
     r = requests.get(f"{AOML}.nc?{query}", timeout=90)
     if r.status_code == 404:
@@ -148,49 +148,80 @@ def fetch(kind: str, points: Path, work: Path) -> None:
                 print(kind, i, "of", len(todo), dict(done), flush=True)
 
 
-def load(points: Path, work: Path, url: str) -> None:
-    session = requests.Session()
-    session.headers["X-Internal-Token"] = os.environ["VORTICAST_INTERNAL_IMPORT_TOKEN"]
+class OceanStore:
+    """Sends ocean values to the backend and matches them to the stored storm positions."""
 
-    def post(path: str, body: dict) -> dict:
-        r = session.post(f"{url}/internal/{path}", json=body, timeout=600)
+    def __init__(self, url: str, token: str):
+        self.url = url.rstrip("/")
+        self.session = requests.Session()
+        self.session.headers["X-Internal-Token"] = token
+
+    def _post(self, path: str, body: dict) -> dict:
+        r = self.session.post(f"{self.url}/internal/{path}", json=body, timeout=600)
         if not r.ok:
-            sys.exit(f"{path}: {r.status_code} {r.text[:300]}")
+            raise requests.HTTPError(f"{path}: {r.status_code} {r.text[:300]}", response=r)
         return r.json()
 
-    loaded = []
-    for kind, dataset in DATASETS.items():
-        observations = []
-        for file in sorted((work / kind).glob("*.json")):
-            time = f"{datetime.strptime(file.stem, '%Y%m%d'):%Y-%m-%d}T12:00:00Z"
-            for lat, lon, value in json.loads(file.read_text()) or []:
-                observations.append({"valid_time_utc": time, "latitude": lat, "longitude": lon, "value": value})
+    def _stored_period(self, key: str) -> list[str]:
+        r = self.session.get(f"{self.url}/analytics/environmental/datasets", params={"size": 100}, timeout=30)
+        r.raise_for_status()
+        for d in r.json()["items"]:
+            if d["dataset_key"] == key:
+                return [t for t in (d["coverage_start_utc"], d["coverage_end_utc"]) if t]
+        return []
+
+    def send(self, kind: str, days: dict[datetime, list]) -> int:
+        """Store [latitude, longitude, value] lists by day. Returns how many values were rejected."""
+        observations = [
+            {"valid_time_utc": f"{day:%Y-%m-%d}T12:00:00Z", "latitude": lat, "longitude": lon, "value": value}
+            for day, values in sorted(days.items())
+            for lat, lon, value in values
+        ]
         if not observations:
-            continue
+            return 0
+        dataset = DATASETS[kind]
+        # The backend replaces the period of the dataset, so a few new days must not shorten it.
+        period = self._stored_period(dataset["dataset_key"]) + [o["valid_time_utc"] for o in observations]
         info = dataset | {
             "spatial_resolution": "0.25 degree",
             "temporal_resolution": "daily",
-            "coverage_start_utc": observations[0]["valid_time_utc"],
-            "coverage_end_utc": observations[-1]["valid_time_utc"],
+            "coverage_start_utc": min(period),
+            "coverage_end_utc": max(period),
             "is_synthetic": False,
         }
-        rejected = 0
-        for i in range(0, len(observations), 10000):
-            rejected += post("environmental/ingest", info | {"observations": observations[i : i + 10000]})["records_rejected"]
-        loaded.append(dataset["dataset_key"])
-        print(kind, len(observations), "values sent,", rejected, "rejected", flush=True)
+        return sum(
+            self._post("environmental/ingest", info | {"observations": observations[i : i + 10000]})["records_rejected"]
+            for i in range(0, len(observations), 10000)
+        )
+
+    def match(self, storm: int, kinds: list[str]) -> None:
+        # Recalculate, so that running this again with more days replaces the old matches.
+        self._post(f"storms/{storm}/environmental-links/recalculate", {
+            "datasetKeys": [DATASETS[k]["dataset_key"] for k in kinds],
+            "maxTimeOffsetHours": 24,
+            "historicalAsOf": True,
+        })
+        self._post(f"storms/{storm}/environmental-features/generate", {"historicalAsOfMode": True})
+
+
+def load(points: Path, work: Path, url: str) -> None:
+    store = OceanStore(url, os.environ["VORTICAST_INTERNAL_IMPORT_TOKEN"])
+    loaded = []
+    for kind in DATASETS:
+        days = {
+            datetime.strptime(file.stem, "%Y%m%d"): json.loads(file.read_text()) or []
+            for file in (work / kind).glob("*.json")
+        }
+        count = sum(map(len, days.values()))
+        if count:
+            rejected = store.send(kind, days)
+            loaded.append(kind)
+            print(kind, count, "values sent,", rejected, "rejected", flush=True)
 
     with points.open() as f:
         storms = sorted({int(row[0]) for row in csv.reader(f)}, reverse=True)
-    options = {
-        "datasetKeys": loaded,
-        "maxTimeOffsetHours": 24,
-        "historicalAsOf": True,
-    }
     for storm in storms:
-        # Recalculate, so that running this again with more days replaces the old matches.
-        post(f"storms/{storm}/environmental-links/recalculate", options)
-        post(f"storms/{storm}/environmental-features/generate", {"historicalAsOfMode": True})
+        store.match(storm, loaded)
     print(len(storms), "storms matched")
 
 

@@ -121,3 +121,54 @@ def test_forecast_is_requested_once_per_new_position(winds, issued, expected):
     live.session = Session()
     assert live.update_forecast(STORM) is expected
     assert posted == ([("http://backend/predictions", {"storm_id": 1, "forecast_horizon_hours": 24})] if expected else [])
+
+
+class FakeOcean:
+    def __init__(self):
+        self.sent, self.matched = [], []
+
+    def send(self, kind, days):
+        if days:
+            self.sent.append((kind, days))
+        return 0
+
+    def match(self, storm, kinds):
+        self.matched.append((storm, kinds))
+
+
+def test_sea_temperature_is_added_once_and_only_when_published(monkeypatch):
+    live = FakeFeed([Fix(at(10, 6), 15, -45), Fix(at(10, 13), 15, -45), Fix(at(12, 13), 15, -45)])
+    live.ocean = FakeOcean()
+    plain = live._get
+    live._get = lambda path, **kw: (
+        {"items": [{"storm_observation_time_utc": "2026-12-10T06:00:00Z", "sst_c": 28.0}]}
+        if path.endswith("environmental-features") else plain(path, **kw)
+    )
+    published, asked = {at(10, 12)}, []
+
+    def read(day, cells):
+        asked.append(day)
+        return [[*c, 28.5] for c in cells] if day in published else None
+
+    monkeypatch.setattr(feed, "read_sst", read)
+    assert live.update_sea_temperature([STORM]) == 1
+    assert asked == [at(10, 12), at(12, 12)]  # the first position already has a value
+    assert [list(days) for _, days in live.ocean.sent] == [[at(10, 12)]]
+    assert live.update_sea_temperature([STORM]) == 0
+    published.add(at(12, 12))
+    assert live.update_sea_temperature([STORM]) == 1
+    assert asked == [at(10, 12), at(12, 12), at(12, 12), at(12, 12)]
+    assert live.ocean.matched == [(1, ["sst"])] * 2
+
+
+def test_positions_over_land_are_looked_up_once(monkeypatch):
+    live, asked = FakeFeed(FIXES[:1]), []
+    live.ocean = FakeOcean()
+    plain = live._get
+    live._get = lambda path, **kw: {"items": []} if path.endswith("environmental-features") else plain(path, **kw)
+    monkeypatch.setattr(feed, "read_sst", lambda day, cells: asked.append(day) or [])
+    assert live.update_sea_temperature([STORM]) == live.update_sea_temperature([STORM]) == 0
+    assert len(asked) == 1 and live.ocean.matched == []
+    live.fixes = FIXES[:2]  # a later position on the same day is still looked up
+    live.update_sea_temperature([STORM])
+    assert len(asked) == 2

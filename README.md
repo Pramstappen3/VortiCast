@@ -236,7 +236,7 @@ python -m src.preprocessing.load_ocean_data fetch sst ../track_points.csv ocean_
 python -m src.preprocessing.load_ocean_data fetch tchp ../track_points.csv ocean_work   # about 20 minutes
 python -m src.preprocessing.load_ocean_data load ../track_points.csv ocean_work         # needs VORTICAST_INTERNAL_IMPORT_TOKEN
 ```
-Each position gets the newest daily value from before its time. When the data was loaded in December 2026, NOAA's ocean heat data ended on 9 September 2026, so later storms have none. Run the steps again after adding storms.
+Each position gets the newest daily value from before its time. When the data was loaded in December 2026, NOAA's ocean heat data ended on 9 September 2026, so later storms have none. The live feed adds the sea temperature of new storms by itself (section 6). Ocean heat is only loaded with these steps.
 
 ---
 
@@ -299,8 +299,9 @@ Reports are written to `ml/evaluation_reports/`.
 The `live-feed` container (`ml/src/live/satellite_feed.py`) looks for new data every 30 minutes:
 1. It updates storm positions from the IBTrACS list of active storms.
 2. For storms with a position in the last 5 days, it requests a new 24-hour forecast when the newest position has a measured wind and no forecast yet.
-3. For the same storms, it downloads new daytime colour images from NOAA-20, NOAA-21 and Aqua (NASA GIBS), centred on the storm.
-4. It sends them to `POST /api/v1/internal/ingestion/satellite-images`, which stores each image once and runs the satellite classifier on it. The Overview page shows the results.
+3. For the same storms, it adds the sea surface temperature (NOAA OISST) to positions that have none. NOAA publishes each day about two days later, as a preliminary value.
+4. It downloads new daytime colour images from NOAA-20, NOAA-21 and Aqua (NASA GIBS), centred on the storm.
+5. It sends them to `POST /api/v1/internal/ingestion/satellite-images`, which stores each image once and runs the satellite classifier on it. The Overview page shows the results.
 
 Each satellite passes over a storm about once a day in daylight, so expect up to three new images a day. IBTrACS positions can be days old, and an image is only used within 6 hours of a known position. The 10-minute infrared images on the map (GOES and Himawari) are for viewing only, because the model was not trained on them.
 

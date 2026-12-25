@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from src.preprocessing.load_ocean_data import cells_by_day, corners, last_noon
+from src.preprocessing.load_ocean_data import OceanStore, cells_by_day, corners, last_noon
 
 
 def seconds(text: str) -> int:
@@ -33,3 +33,13 @@ def test_positions_are_grouped_by_day(tmp_path):
     days = cells_by_day(points, 0.125)
     assert [d.day for d in days] == [20]
     assert len(next(iter(days.values()))) == 12
+
+
+def test_new_days_do_not_shorten_the_stored_period():
+    store = OceanStore("http://backend", "token")
+    store._stored_period = lambda key: ["2023-01-05T12:00:00Z", "2026-12-20T12:00:00Z"]
+    posted = []
+    store._post = lambda path, body: posted.append(body) or {"records_rejected": 0}
+    store.send("sst", {datetime(2026, 12, 21): [[10.0, 80.0, 28.0]], datetime(2026, 12, 18): [[10.0, 80.0, 28.0]]})
+    assert (posted[0]["coverage_start_utc"], posted[0]["coverage_end_utc"]) == ("2023-01-05T12:00:00Z", "2026-12-21T12:00:00Z")
+    assert store.send("sst", {}) == 0 and len(posted) == 1

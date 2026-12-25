@@ -22,6 +22,36 @@ import {
 import { windText } from '../../utils/units';
 import { getIntensityTrend } from '../../utils/intensityTrend';
 
+type Intelligence = NonNullable<PredictionRun['intelligence']>;
+
+const MISSING = 'MISSING_INPUT_MEASUREMENTS';
+
+function inputQualityLabel({ inputQualityStatus, warnings }: Intelligence): string {
+  if (inputQualityStatus === 'GOOD') return 'Good';
+  if (inputQualityStatus === 'INSUFFICIENT') return 'Not enough good data';
+  return warnings.some((w) => w.code === MISSING) ? 'Some readings missing' : 'Limited';
+}
+
+/** Common and usually harmless, so it is explained instead of shown as a warning. */
+function missingReadingsNote({ warnings, observationCount, reliabilityTier }: Intelligence): string | null {
+  const missing = warnings.find((w) => w.code === MISSING);
+  if (!missing) return null;
+  const [, wind, pressure] = missing.message.match(/(\d+) missing wind and (\d+) missing pressure/) ?? [];
+  const counts = wind
+    ? `Of ${observationCount} positions, ${wind} have no wind reading and ${pressure} have no pressure reading.`
+    : missing.message;
+  const effect =
+    reliabilityTier === 'HIGH' && warnings.length === 1
+      ? ' The recent readings that the forecast needs are there, so reliability stays high.'
+      : '';
+  return `${counts} This is common, because wind and pressure are often reported less often than position.${effect}`;
+}
+
+const warningTitle = (code: string) => {
+  const words = code.replace(/_/g, ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
 const TREND_STYLE = {
   Strengthen: { icon: TrendingUp, color: 'text-rose-400' },
   Hold: { icon: Minus, color: 'text-slate-300' },
@@ -59,6 +89,7 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
 
   const trend = getIntensityTrend(prediction, cyclone);
   const TrendIcon = trend && TREND_STYLE[trend.name].icon;
+  const missingNote = prediction.intelligence ? missingReadingsNote(prediction.intelligence) : null;
 
   return (
     <Card className="flex flex-col">
@@ -143,36 +174,43 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
           <div className="space-y-2 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-navy-950/60 border border-slate-800/80 text-slate-300">
               <span>
-                Input Quality:{' '}
-                <strong className="text-slate-100">{prediction.intelligence.inputQualityStatus}</strong>{' '}
-                ({prediction.intelligence.observationCount} obs)
+                Input quality:{' '}
+                <strong className="text-slate-100">{inputQualityLabel(prediction.intelligence)}</strong>{' '}
+                ({prediction.intelligence.observationCount} positions)
               </span>
               <span className="font-mono text-[11px] text-slate-400">
                 Snapshot: {prediction.intelligence.provenance.inputSnapshotId || 'Not recorded'}
               </span>
             </div>
 
-            {prediction.intelligence.warnings.length > 0 && (
-              <div className="px-3 py-2 rounded-lg bg-amber-950/30 border border-amber-700/40 space-y-1">
-                {prediction.intelligence.warnings.map((w, idx) => (
-                  <div key={idx} className="flex items-start gap-2 text-amber-200 text-[11px]">
-                    <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0 mt-0.5" />
-                    <span>
-                      <strong>[{w.severity}] {w.code}:</strong> {windText(w.message)}
-                    </span>
-                  </div>
-                ))}
+            {missingNote && (
+              <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-slate-900/60 border border-slate-800/60 text-[11px] text-slate-300">
+                <Info className="h-3.5 w-3.5 text-sky-400 shrink-0 mt-0.5" />
+                <span>{missingNote}</span>
               </div>
             )}
 
-            {prediction.intelligence.reliabilityTier === 'HIGH' &&
-              prediction.intelligence.inputQualityStatus === 'DEGRADED' &&
-              prediction.intelligence.warnings.every((w) => w.code === 'MISSING_INPUT_MEASUREMENTS') && (
-                <div className="px-3 py-2 rounded-lg bg-slate-900/60 border border-slate-800/60 text-[11px] text-slate-300">
-                  Why both? Some readings in this storm's history are missing, so input quality is DEGRADED. The recent
-                  readings the forecast depends on are there, so reliability stays HIGH.
-                </div>
-              )}
+            {prediction.intelligence.warnings
+              .filter((w) => w.code !== MISSING)
+              .map((w) => {
+                const serious = w.severity === 'HIGH';
+                const Icon = serious ? AlertTriangle : Info;
+                return (
+                  <div
+                    key={w.code}
+                    className={`flex items-start gap-2 px-3 py-2 rounded-lg border text-[11px] ${
+                      serious
+                        ? 'bg-amber-950/30 border-amber-700/40 text-amber-200'
+                        : 'bg-slate-900/60 border-slate-800/60 text-slate-300'
+                    }`}
+                  >
+                    <Icon className={`h-3.5 w-3.5 shrink-0 mt-0.5 ${serious ? 'text-amber-400' : 'text-sky-400'}`} />
+                    <span>
+                      <strong>{warningTitle(w.code)}:</strong> {windText(w.message)}
+                    </span>
+                  </div>
+                );
+              })}
 
             {prediction.intelligence.limitations.length > 0 && (
               <div className="px-3 py-2 rounded-lg bg-slate-900/60 border border-slate-800/60 text-[11px] text-slate-400">
