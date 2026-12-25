@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Cyclone } from '../types/cyclone';
 import { PredictionRun, ForecastPoint } from '../types/prediction';
 import { CycloneMap } from '../components/maps/CycloneMap';
+import { MapCaption } from '../components/maps/MapCaption';
 import { StormPicker } from '../components/ui/StormPicker';
 import { Card, CardHeader, CardContent } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -121,6 +122,7 @@ export const TrackPredictionPage: React.FC<TrackPredictionPageProps> = ({
               showHistoricalTrack={showHistory}
             />
           </div>
+          <MapCaption />
 
           {/* Forecast Horizon Scrubber */}
           <div className="bg-navy-900 p-4 rounded-xl border border-slate-800">

@@ -67,6 +67,7 @@ public class StormController {
         @RequestParam(required = false) String basin,
         @RequestParam(required = false) String search,
         @RequestParam(required = false) Integer year,
+        @RequestParam(defaultValue = "false") boolean latest,
         @RequestParam(defaultValue = "0") int skip,
         @RequestParam(defaultValue = "50") int limit
     ) {
@@ -80,17 +81,18 @@ public class StormController {
             yearStart = ZonedDateTime.of(year, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC).toInstant();
             yearEnd = ZonedDateTime.of(year + 1, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC).toInstant();
         }
-        boolean hasFilters = cleanBasin != null || cleanSearch != null || (yearStart != null && yearEnd != null);
+        boolean hasFilters = latest || cleanBasin != null || cleanSearch != null || (yearStart != null && yearEnd != null);
         Page<Storm> stormPage;
         PageRequest sortedPageable = PageRequest.of(
             pageable.getPageNumber(),
             pageable.getPageSize(),
-            Sort.by(Sort.Order.desc("id"))
+            // By default the storm added last comes first; with `latest`, the one that was observed last
+            latest ? Sort.by(Sort.Order.desc("endTime"), Sort.Order.desc("id")) : Sort.by(Sort.Order.desc("id"))
         );
         if (!hasFilters) {
             stormPage = stormRepository.findAll(sortedPageable);
         } else {
-            Specification<Storm> spec = buildStormSpecification(cleanBasin, cleanSearch, yearStart, yearEnd);
+            Specification<Storm> spec = buildStormSpecification(cleanBasin, cleanSearch, yearStart, yearEnd, latest);
             stormPage = stormRepository.findAll(spec, sortedPageable);
         }
 
@@ -114,7 +116,8 @@ public class StormController {
         String basin,
         String search,
         Instant yearStart,
-        Instant yearEnd
+        Instant yearEnd,
+        boolean onlyWithPositions
     ) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -131,6 +134,9 @@ public class StormController {
             if (yearStart != null && yearEnd != null) {
                 predicates.add(cb.greaterThanOrEqualTo(root.get("startTime"), yearStart));
                 predicates.add(cb.lessThan(root.get("startTime"), yearEnd));
+            }
+            if (onlyWithPositions) {
+                predicates.add(cb.isNotNull(root.get("endTime")));
             }
             return cb.and(predicates.toArray(Predicate[]::new));
         };

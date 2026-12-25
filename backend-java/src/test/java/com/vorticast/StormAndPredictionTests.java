@@ -77,6 +77,32 @@ class StormAndPredictionTests {
     }
 
     @Test
+    void latestStormsComeFirstByLastObservationAndNeedPositions() throws Exception {
+        storm.setEndTime(Instant.parse("2023-10-25T12:00:00Z"));
+        stormRepository.save(storm);
+        Storm older = new Storm(); // added later, but happened earlier
+        older.setExternalId("2005261N21290");
+        older.setName("RITA");
+        older.setBasin("NA");
+        older.setEndTime(Instant.parse("2005-09-26T06:00:00Z"));
+        stormRepository.save(older);
+        Storm empty = new Storm();
+        empty.setExternalId("EMPTY");
+        empty.setName("EMPTY");
+        empty.setBasin("NA");
+        stormRepository.save(empty);
+
+        mockMvc.perform(get("/api/v1/storms").param("latest", "true"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.total").value(2))
+            .andExpect(jsonPath("$.items[0].name").value("OTIS"))
+            .andExpect(jsonPath("$.items[1].name").value("RITA"));
+        mockMvc.perform(get("/api/v1/storms"))
+            .andExpect(jsonPath("$.total").value(3))
+            .andExpect(jsonPath("$.items[0].name").value("EMPTY"));
+    }
+
+    @Test
     void listAndGetStormAndAnalytics() throws Exception {
         mockMvc.perform(get("/api/v1/storms").param("basin", "EP"))
             .andExpect(status().isOk())

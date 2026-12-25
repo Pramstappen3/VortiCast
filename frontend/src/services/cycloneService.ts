@@ -92,6 +92,9 @@ function mapAnalyticsToCyclone(a: JavaStormAnalyticsDto): Cyclone {
   };
 }
 
+/** How many of the latest storms are on the map from the start. */
+export const LATEST_STORMS = 20;
+
 export const cycloneService = {
   async getSummaryStats(): Promise<CycloneSummaryStats> {
     if (apiConfig.useMock) {
@@ -115,13 +118,13 @@ export const cycloneService = {
     };
   },
 
-  /** The 20 newest storms with their tracks, and the demo storms, which newer storms would push out. */
+  /** The storms that were observed last, with their tracks, and the demo storms, which newer storms would push out. */
   async getActiveCyclones(): Promise<Cyclone[]> {
     if (apiConfig.useMock) {
       return apiGet<Cyclone[]>('/storms', MOCK_CYCLONES);
     }
     const [recent, demo] = await Promise.all([
-      apiGet<JavaStormListResponse>('/storms?limit=20'),
+      apiGet<JavaStormListResponse>(`/storms?latest=true&limit=${LATEST_STORMS}`),
       apiGet<JavaStormListResponse>('/storms?search=DEMO&limit=5'),
     ]);
     const storms = [...recent.items, ...demo.items.filter((d) => !recent.items.some((r) => r.id === d.id))];
