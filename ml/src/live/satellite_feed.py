@@ -4,8 +4,9 @@
 Each cycle:
 1. updates storm positions from the IBTrACS list of active storms,
 2. asks for a new track and wind forecast for each recent storm whose position is new,
-3. finds the daytime satellite passes over each recent storm,
-4. sends every image that is new and usable to the backend, which runs the T-number model on it.
+3. adds the sea temperature under each recent storm once NOAA has published that day,
+4. finds the daytime satellite passes over each recent storm,
+5. sends every image that is new and usable to the backend, which runs the T-number model on it.
 
 The model was trained on daytime colour photos, so only those are used. Each satellite takes about
 one a day per storm, which means most cycles find nothing new.
@@ -19,6 +20,7 @@ import logging
 import os
 import tempfile
 import time
+from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -29,6 +31,7 @@ import requests
 from PIL import Image
 
 from src.preprocessing.ibtracs_cleaner import clean_ibtracs_csv
+from src.preprocessing.load_ocean_data import GRIDS, OceanStore, corners, last_noon, read_sst
 from src.preprocessing.sync_to_backend import sync_to_backend
 
 logger = logging.getLogger("vorticast.live_feed")
@@ -157,6 +160,9 @@ class LiveFeed:
         self.session = requests.Session()
         # Passes with gaps that will not fill in any more, so they are not downloaded every cycle.
         self.unusable: set[tuple[int, str, datetime]] = set()
+        self.ocean = OceanStore(api_url, token)
+        # Storm positions that were looked up. Those over land never get a value, so do not ask again.
+        self.ocean_done: set[tuple[int, datetime]] = set()
 
     def _get(self, path: str, **params: Any) -> dict[str, Any]:
         response = self.session.get(f"{self.api_url}{path}", params=params, timeout=30)
@@ -202,6 +208,42 @@ class LiveFeed:
         response.raise_for_status()
         logger.info("%s: new forecast from the %s position", storm["name"], f"{newest:%Y-%m-%d %H:%MZ}")
         return True
+
+    def update_sea_temperature(self, storms: list[dict[str, Any]]) -> int:
+        """Store the sea temperature for positions that have none yet. Returns the number of storms updated."""
+        cells: dict[datetime, set[tuple[float, float]]] = defaultdict(set)
+        wanted: dict[int, dict[datetime, datetime]] = defaultdict(dict)  # position time -> day, by storm
+        for storm in storms:
+            features = self._get(f"/storms/{storm['id']}/environmental-features", historical_as_of_mode="true", size=500)
+            known = {datetime.fromisoformat(f["storm_observation_time_utc"])
+                     for f in features["items"] if f["sst_c"] is not None}
+            for o in self._get(f"/storms/{storm['id']}/observations", limit=2000)["items"]:
+                time = datetime.fromisoformat(o["timestamp_utc"])
+                day = last_noon(int(time.timestamp()))
+                if time not in known and (storm["id"], time) not in self.ocean_done:
+                    cells[day] |= corners(o["latitude"], o["longitude"], GRIDS["sst"][0])
+                    wanted[storm["id"]][time] = day
+
+        found = {}
+        for day in sorted(cells):
+            try:
+                values = read_sst(day, cells[day])
+            except (requests.RequestException, OSError) as error:
+                logger.warning("Sea temperature of %s: %s", f"{day:%Y-%m-%d}", type(error).__name__)
+                continue
+            if values is not None:  # NOAA publishes a day about two days later
+                found[day] = values
+        self.ocean.send("sst", found)
+
+        updated = 0
+        for storm in storms:
+            times = {time: day for time, day in wanted[storm["id"]].items() if day in found}
+            if any(found[day] for day in times.values()):
+                self.ocean.match(storm["id"], ["sst"])
+                logger.info("%s: sea temperature looked up for %d positions", storm["name"], len(times))
+                updated += 1
+            self.ocean_done |= {(storm["id"], time) for time in times}
+        return updated
 
     def process_storm(self, storm: dict[str, Any], since: datetime, now: datetime) -> int:
         items = self._get(f"/storms/{storm['id']}/observations", limit=2000)["items"]
@@ -259,6 +301,10 @@ class LiveFeed:
                 self.update_forecast(storm)
             except requests.RequestException as error:
                 logger.warning("%s: no forecast: %s", storm["name"], type(error).__name__)
+        try:
+            self.update_sea_temperature(storms)
+        except (requests.RequestException, OSError) as error:
+            logger.warning("Sea temperature not updated: %s", error)
         sent = sum(self.process_storm(s, now - self.max_age, now) for s in storms)
         logger.info("Cycle done: %d recent storms, %d images analysed", len(storms), sent)
         return sent

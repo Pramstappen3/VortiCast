@@ -1,9 +1,9 @@
 # Runs src/live/satellite_feed.py. Build context: ml/
 FROM python:3.12-slim
 WORKDIR /app
-RUN pip install --no-cache-dir "numpy>=1.26" "pillow>=10.0" "requests>=2.31"
+RUN pip install --no-cache-dir "numpy>=1.26" "h5py>=3.11" "pillow>=10.0" "requests>=2.31"
 COPY src/__init__.py src/__init__.py
-COPY src/preprocessing/__init__.py src/preprocessing/ibtracs_cleaner.py src/preprocessing/sync_to_backend.py src/preprocessing/
+COPY src/preprocessing/__init__.py src/preprocessing/ibtracs_cleaner.py src/preprocessing/sync_to_backend.py src/preprocessing/load_ocean_data.py src/preprocessing/
 COPY src/live src/live
 USER nobody
 CMD ["python", "-u", "-m", "src.live.satellite_feed"]
