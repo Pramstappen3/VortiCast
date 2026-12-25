@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { TopNav } from './TopNav';
 import { ChatPanel } from '../chat/ChatPanel';
@@ -27,9 +27,18 @@ export const Layout: React.FC<LayoutProps> = ({
   user,
 }) => {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const content = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+
+  // Every page starts at its top
+  useEffect(() => {
+    content.current?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   return (
-    <div className="flex min-h-screen control-room bg-navy-950 text-slate-100 font-sans">
+    // On a computer the menu and the content scroll separately. On a phone the page scrolls.
+    <div className="flex min-h-screen lg:h-screen lg:overflow-hidden control-room bg-navy-950 text-slate-100 font-sans">
       {/* Sidebar */}
       <Sidebar
         isOpen={mobileSidebarOpen}
@@ -49,7 +58,7 @@ export const Layout: React.FC<LayoutProps> = ({
           user={user}
         />
 
-        <main className="flex-1 p-4 lg:p-6 overflow-y-auto">
+        <main ref={content} className="flex-1 lg:min-h-0 p-4 lg:p-6 overflow-y-auto">
           <Outlet />
         </main>
       </div>
