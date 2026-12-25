@@ -20,7 +20,7 @@
 ### Core Capabilities
 - **Historical Cyclone Ingestion:** Robust CSV parsing supporting NOAA IBTrACS formats, schema validation, coordinate sanity checks, and duplicate handling.
 - **Track & Intensity Analytics:** Cumulative track distance, translation speed, forward bearings, intensity trends, and duration statistics.
-- **Experimental ML Forecasting:** XGBoost models (v3.1.0) that combine a storm's past track with the weather forecasts of NOAA (GFS) and ECMWF (AIFS and IFS). Two earlier Ridge regression versions (v1.0.0 and v2.0.0) can still be selected.
+- **Experimental ML Forecasting:** XGBoost models (v3.2.0) that combine a storm's past track with the weather forecasts of NOAA (GFS) and ECMWF (AIFS and IFS). Two earlier Ridge regression versions (v1.0.0 and v2.0.0) can still be selected.
 - **Immutable Forecast Versioning:** Every prediction is versioned with issuance timestamps, forecast horizon, and input observation snapshot provenance.
 - **Explainable Forecast Differences:** Quantifies track shifts (in kilometers via great-circle geodesic calculation), wind speed differences, changed input features, and version updates between successive forecast runs, coupled with honest scientific limitations to prevent unsupported causal claims.
 - **Experimental Satellite Classification:** T-number classification of the live feed's NASA images (ConvNeXt-Tiny) and of uploaded satellite images (EfficientNetB0), with admin-only upload and analysis history. Not validated for operational use (see Section 6).
@@ -243,7 +243,7 @@ Each position gets the newest daily value from before its time. When the data wa
 ## 6. Training & Evaluating Models
 
 ### Track & Intensity Models
-The ML service serves v3.1.0 unless `VORTICAST_MODEL_VERSION` is set to `2.0.0` or `1.0.0`. Mean errors of 24-hour forecasts on the same 124 held-out storms (3 October 2025 to 20 November 2026):
+The ML service serves v3.2.0 unless `VORTICAST_MODEL_VERSION` is set to `3.1.0`, `2.0.0` or `1.0.0`. Its track and wind forecasts are those of v3.1.0; only the strengthen/hold/weaken label is new. Mean errors of 24-hour forecasts on the same 124 held-out storms (3 October 2025 to 20 November 2026):
 
 | Model | Track | Wind |
 | :--- | ---: | ---: |
@@ -254,15 +254,26 @@ The ML service serves v3.1.0 unless `VORTICAST_MODEL_VERSION` is set to `2.0.0` 
 | IFS alone (ECMWF) | 92 km | - |
 | v3.1.0 with GFS only | 86 km | 7.7 kt |
 | AIFS alone (ECMWF) | 79 km | - |
-| **v3.1.0 (default)** | **69 km** | **7.3 kt** |
+| **v3.1.0 and v3.2.0 (default)** | **69 km** | **7.3 kt** |
 
 **How it works.** XGBoost models learn from the storm's last 24 hours (IBTrACS, 4,000+ storms since 1980), from winds, pressure and humidity around it in NOAA's [GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) (473 storms since March 2021), and from how [ECMWF's open forecasts](https://www.ecmwf.int/en/forecasts/datasets/open-data) AIFS and IFS move the storm (191 storms since January 2024, CC BY 4.0). Most of the skill comes from these weather models: v3.1.0 combines and corrects them. A forecast only uses runs that were already published at that time.
 
 **Without some of the data.** The ML service downloads the weather data for each forecast, which takes a few seconds. The model name on the page says what was used: `MultiWeather`, `GfsCorrected` (storms before 2024, or ECMWF not reachable) or `HistoryOnly` (before March 2021, or no internet).
 
+**Strengthen, hold or weaken.** The label says whether the wind changes by 10 knots or more in 24 hours. Its own classifier also reads the hurricane models (SHIPS, LGEM, HWRF, HAFS, CHIPS and others) in [NCAR's public archive](https://hurricanes.ral.ucar.edu/repository/). When its chance is below 71%, the page says "Not sure", with the most likely label and the reasons. On 3,195 held-out forecasts:
+
+| Label | Share of forecasts | Exactly right | Macro F1 |
+| :--- | ---: | ---: | ---: |
+| v3.1.0, all | 100% | 72% | 0.73 |
+| v3.2.0, all | 100% | 73% | 0.73 |
+| **v3.2.0, when it is sure** | **63%** | **83%** | **0.84** |
+| v3.2.0, when it is not sure | 37% | 56% | 0.54 |
+
+Always quote the 0.84 together with its share. The hurricane models were also tried for the wind forecast, but missed the pass mark, so they are not used there.
+
 **Error ranges.** Each forecast has its own 70% range for position and wind. On the held-out storms they contained 68% of the positions and 70% of the winds.
 
-Rules set beforehand and full results: `ml/evaluation_reports/forecast_v3/`. The test storms were scored twice, once with GFS only and once with all weather models. To train and test:
+Rules set beforehand and full results: `ml/evaluation_reports/forecast_v3/`. The test storms were scored three times: with GFS only, with all weather models, and with the hurricane models. To train and test:
 ```bash
 cd ml
 CSV=data/processed/ibtracs_since1980_clean.csv; GFS=datasets/processed/gfs_storms; EC=datasets/processed/ecmwf_storms
@@ -274,8 +285,12 @@ python -m src.training.forecast_v3.download_ecmwf $CSV $EC --off-hours --from 20
 python -m src.training.forecast_v3.train $CSV $GFS saved_models/forecast_v3.joblib
 python -m src.training.forecast_v3.train_final $CSV $GFS $EC saved_models/forecast_v3.joblib saved_models/forecast_v3_1.joblib
 python -m src.evaluation.forecast_v31_test $CSV $GFS $EC saved_models/forecast_v3_1.joblib saved_models evaluation_reports/forecast_v3/test_v31.json 7
+RAW=data/raw/ibtracs.since1980.list.v04r01.csv; AD=datasets/processed/adeck_storms
+python -m src.preprocessing.adeck_collector $AD                # 10 minutes
+python -m src.training.forecast_v3.train_expert $CSV $RAW $GFS $EC $AD saved_models/forecast_v3_1.joblib saved_models/forecast_v3_2.joblib evaluation_reports/forecast_v3/training_expert.json
+python -m src.evaluation.forecast_v32_test $CSV $RAW $GFS $EC $AD saved_models/forecast_v3_2.joblib evaluation_reports/forecast_v3/test_v32.json
 ```
-After training, update the v3.1.0 SHA-256 value in `ml-service/app/core/config.py`.
+After training, update the SHA-256 value of the version in `ml-service/app/core/config.py`.
 
 #### Earlier versions
 Measured on the same 124 storms:

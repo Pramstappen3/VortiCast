@@ -2,7 +2,8 @@
 
 `history` models only use the storm's past. `gfs` models also use the weather around it, and take the
 history models' output as an input. `final` models (3.1.0) correct the mean of that forecast and the storm movement in
-GFS and ECMWF's AIFS and IFS. All of them return changes over 24 hours: km east, km north, and knots.
+GFS and ECMWF's AIFS and IFS. The `label` models of `expert` (3.2.0) also see the hurricane models and give the chances
+of strengthen / hold / weaken. The file holds wind models too, but they missed their pass mark, so they are not used. All of them return changes over 24 hours: km east, km north, and knots.
 """
 
 import math
@@ -12,6 +13,7 @@ from typing import Any
 import numpy as np
 
 from app.ml.ecmwf import ecmwf_features
+from app.ml import hurricane_models
 from app.ml.features_v3 import KM, gfs_features, history_features, move
 
 HOURS = 24
@@ -90,6 +92,9 @@ class ForecastModels:
     version: str = "3.0.0"
     final_inputs: tuple[str, ...] = ()
     final: Any = None  # boosters by name, trained with ECMWF data
+    expert_inputs: tuple[str, ...] = ()
+    expert: Any = None  # boosters by name, trained with the hurricane models too. Only "label" is served
+    sure: float = 0.0  # a label is only given when its chance is at least this
 
     @staticmethod
     def _split(models: list[Any], inputs: list[str], f: dict[str, float]) -> dict[str, float]:
@@ -103,11 +108,30 @@ class ForecastModels:
             out["baseline" if name is None else factor_of(name)] += float(value)
         return out
 
+    def _label(
+        self, f: dict[str, float], change: float, aids: dict[tuple[str, int], float], wind: float
+    ) -> dict[str, Any]:
+        import xgboost as xgb
+
+        inputs = list(self.expert_inputs)
+        f = f | hurricane_models.aid_features(aids, wind)
+        x = xgb.DMatrix(np.array([[f[c] for c in inputs]], np.float32), feature_names=inputs)
+        chances = np.mean([m.predict(x)[0] for m in self.expert["label"]], axis=0).tolist()
+        best = int(np.argmax(chances))
+        sure = chances[best] >= self.sure
+        return {
+            "name": hurricane_models.LABELS[best], "sure": sure,
+            "chances": {n: round(c, 3) for n, c in zip(hurricane_models.LABELS, chances, strict=True)},
+            "reasons": [] if sure else hurricane_models.reasons(chances, change, aids, wind),
+            "hurricane_models_used": len({a for a, _ in aids}),
+        }
+
     def predict(
-        self, observations: list[dict[str, Any]], patch: np.ndarray | None, pressure: np.ndarray | None = None
+        self, observations: list[dict[str, Any]], patch: np.ndarray | None, pressure: np.ndarray | None = None,
+        aids: dict[tuple[str, int], float] | None = None,
     ) -> dict[str, Any]:
         """`observations` are sorted by time. `patch` holds the GFS fields around the storm and `pressure` the
-        ECMWF ones. Either can be None."""
+        ECMWF ones. `aids` holds the winds of the hurricane models. Each can be None."""
         import xgboost as xgb
 
         f = history_features(observations)
@@ -120,7 +144,7 @@ class ForecastModels:
             for k in part:
                 part[k] *= 100
             part["movement"] += speed * HOURS
-        kind = "HistoryOnly"
+        kind, label = "HistoryOnly", None
         ranges = {"track_km": self.ranges["history_track"][RANGE], "wind_kts": self.ranges["history_wind"][RANGE]}
 
         if patch is not None:
@@ -148,6 +172,8 @@ class ForecastModels:
                     new = self._split(self.final["wind"], inputs, f)
                     for k in w:
                         w[k] += new[k]
+                    if self.expert and not math.isnan(f["wind"]):
+                        label = self._label(f, sum(w.values()), aids or {}, wind)
             row = xgb.DMatrix(np.array([[f[c] for c in inputs]], np.float32), feature_names=inputs)
             ranges = {
                 f"{name}_{unit}": float(np.exp(self.spread[stage + name].predict(row)[0])) * self.ranges[stage + name][RANGE]
@@ -165,4 +191,5 @@ class ForecastModels:
             "latitude": round(end[0], 4), "longitude": round(end[1], 4),
             "wind_kts": round(max(0.0, wind + sum(w.values())), 1),
             "kind": kind, "contributions": contributions, "ranges": {k: round(v, 1) for k, v in ranges.items()},
+            "label": label,
         }

@@ -117,6 +117,9 @@ public class PredictionService {
         if (mlResult.forecastRanges() != null) {
             evalMetadata.put("forecast_ranges", mlResult.forecastRanges());
         }
+        if (mlResult.intensityLabel() != null) {
+            evalMetadata.put("intensity_label", mlResult.intensityLabel());
+        }
 
         Prediction pred = new Prediction();
         pred.setStorm(storm);

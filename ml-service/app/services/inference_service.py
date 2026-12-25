@@ -7,9 +7,9 @@ from app.ml.features import extract_features_from_sequence, find_imputed_inputs,
 from app.ml.forecast_v3 import ForecastModels
 from app.ml.gap_filling import fill_missing_readings
 from app.schemas.prediction_request import PredictionRequest
-from app.schemas.prediction_response import ForecastRanges, PredictionResponse
+from app.schemas.prediction_response import ForecastRanges, IntensityLabel, PredictionResponse
 from app.services.model_loader import ModelLoader
-from app.services.weather import storm_pressure, storm_weather
+from app.services.weather import storm_aids, storm_pressure, storm_weather
 
 
 class InferenceService:
@@ -58,11 +58,13 @@ class InferenceService:
         observations = sorted((o.model_dump() for o in request.observations), key=lambda o: parse_to_utc(o["timestamp_utc"]))
         last = observations[-1]
         place = (parse_to_utc(last["timestamp_utc"]), last["latitude"], last["longitude"])
-        with ThreadPoolExecutor(2) as pool:  # both downloads at the same time
+        with ThreadPoolExecutor(3) as pool:  # all downloads at the same time
             pressure = pool.submit(storm_pressure, *place) if models.final else None
+            aids = pool.submit(storm_aids, *place) if models.expert else None
             patch = storm_weather(*place)
             pressure = pressure.result() if pressure is not None else None
-        result = models.predict(observations, patch, pressure)
+            aids = aids.result() if aids is not None else None
+        result = models.predict(observations, patch, pressure, aids)
         kind = result["kind"]
         return PredictionResponse(
             predicted_latitude=result["latitude"],
@@ -77,4 +79,5 @@ class InferenceService:
             factor_contributions=result["contributions"],
             imputed_inputs=find_imputed_inputs(filled),
             forecast_ranges=ForecastRanges(**result["ranges"], weather_model_used=patch is not None),
+            intensity_label=IntensityLabel(**result["label"]) if result["label"] else None,
         )

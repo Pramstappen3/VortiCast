@@ -57,7 +57,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ stats, loading }) =>
       icon: ShieldCheck,
       iconColor: 'text-emerald-400',
       borderColor: 'border-emerald-500/30',
-      badge: 'v3.1.0',
+      badge: 'v3.2.0',
     },
     {
       title: 'Latest Observation',

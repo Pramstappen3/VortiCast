@@ -7,7 +7,7 @@ import httpx
 import numpy as np
 import pytest
 
-from app.ml import ecmwf
+from app.ml import ecmwf, hurricane_models
 from app.ml.features_v3 import gfs_features, history_features, move, offset
 from app.ml.gfs import FIELDS, HALF, cut, run_for
 from app.schemas.prediction_request import PredictionRequest
@@ -17,6 +17,7 @@ from app.services.model_loader import ModelLoader
 
 MODELS = Path(__file__).resolve().parents[2] / "ml" / "saved_models"
 needs_model = pytest.mark.skipif(not (MODELS / "forecast_v3_1.joblib").is_file(), reason="model file is not in Git")
+needs_label = pytest.mark.skipif(not (MODELS / "forecast_v3_2.joblib").is_file(), reason="model file is not in Git")
 START = datetime(2025, 9, 1, tzinfo=UTC)
 
 
@@ -120,3 +121,63 @@ def test_no_gfs_data_means_none_and_not_an_error(monkeypatch):
     monkeypatch.setattr(weather, "load_run", refuse)
     assert weather.storm_weather(START, 15.0, 130.0) is None
     assert weather.storm_weather(datetime(2005, 9, 1, tzinfo=UTC), 15.0, 130.0) is None
+
+
+DECK = """AL, 05, 2025090206, 03, DSHP,  24, 190N, 1230E, 75, 0, XX
+AL, 05, 2025090300, 03, DSHP,  24, 190N, 1230E, 75, 0, XX,  34, NEQ
+AL, 05, 2025090300, 03, DSHP,  24, 190N, 1230E, 75, 0, XX,  50, NEQ
+AL, 05, 2025090300, 03, LGEM,  24, 190N, 1230E, 40, 0, XX
+AL, 05, 2025090300, 03, HWFI,  24, 190N, 1230E, 62, 0, XX
+AL, 05, 2025090300, 03, OFCL,  24, 190N, 1230E, 99, 0, XX
+AL, 05, 2025090300, 03, CHIP,  24, 190N, 1230E, 0, 0, XX""".splitlines()
+
+
+def test_only_hurricane_models_that_exist_at_forecast_time_are_read():
+    winds = hurricane_models.aid_winds(DECK, datetime(2025, 9, 3, tzinfo=UTC))
+    assert winds == {("DSHP", 24): 75.0, ("LGEM", 24): 40.0, ("HWFI", 24): 62.0}
+    f = hurricane_models.aid_features(winds, 60.0)
+    assert set(f) == set(hurricane_models.INPUTS)
+    assert f["aid_DSHP_24"] == 15 and f["aid_n24"] == 3 and f["aid_mean24"] == pytest.approx(-1) and np.isnan(f["aid_CHIP_24"])
+
+
+def test_a_storm_is_found_by_its_position():
+    line = "SH, 05, 2025010106,   , BEST,   0, 150S, 1795W,  45, 995, TS"
+    when = datetime(2025, 1, 1, 6, tzinfo=UTC)
+    assert hurricane_models.passes_by(line, when, -15.2, 179.9)  # across the date line
+    assert not hurricane_models.passes_by(line, when, -17.0, -179.5)
+    assert not hurricane_models.passes_by(line, when + timedelta(hours=6), -15.0, -179.5)
+    assert hurricane_models.season_files(datetime(2026, 12, 25, tzinfo=UTC), -12, 90) == (["sh"], 2027)
+
+
+def test_reasons_come_from_the_numbers_of_the_forecast():
+    winds = {("DSHP", 24): 75.0, ("LGEM", 24): 40.0, ("HWFI", 24): 62.0}
+    near = hurricane_models.reasons([0.1, 0.42, 0.48], 8.0, winds, 60.0)
+    assert "+8 kt is close to the 10 kt limit between Hold and Strengthen" in near[0]
+    assert "between -20 kt and +15 kt" in near[1] and "48% for Strengthen against 42% for Hold" in near[2]
+    assert hurricane_models.reasons([0.05, 0.65, 0.3], 1.0, {("CHIP", 24): 60.0}, 60.0)  # never empty
+
+
+@needs_label
+@pytest.mark.parametrize("winds", [None, {("CHIP", 24): 95.0, ("CHP5", 24): 100.0}])
+def test_the_label_leaves_the_forecast_unchanged_and_explains_doubt(monkeypatch, winds):
+    monkeypatch.setattr(inference_service, "storm_weather", lambda *a: calm_patch((1, -2)))
+    monkeypatch.setattr(inference_service, "storm_pressure", lambda *a: ecmwf_patch())
+    monkeypatch.setattr(inference_service, "storm_aids", lambda *a: winds)
+    request = PredictionRequest(observations=track())
+    old, new = (InferenceService(ModelLoader(MODELS, v)).predict(request) for v in ("3.1.0", "3.2.0"))
+    assert old.intensity_label is None
+    assert (new.predicted_wind_speed_kts, new.predicted_latitude, new.forecast_ranges) == (
+        old.predicted_wind_speed_kts, old.predicted_latitude, old.forecast_ranges)
+    label = new.intensity_label
+    assert sum(label.chances.values()) == pytest.approx(1, abs=0.01)
+    assert max(label.chances, key=label.chances.get) == label.name
+    assert label.sure is (not label.reasons)
+
+
+def test_an_unreachable_archive_is_not_an_error(monkeypatch):
+    def refuse(*args):
+        raise httpx.ConnectError("offline")
+
+    monkeypatch.setattr(weather, "_first", refuse)
+    assert weather.storm_aids(START, 15.0, 130.0) is None
+    assert weather.storm_aids(datetime(2005, 9, 1, tzinfo=UTC), 15.0, 130.0) == {}

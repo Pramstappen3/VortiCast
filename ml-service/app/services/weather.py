@@ -1,15 +1,18 @@
-"""The weather forecasts around a storm: GFS from NOAA's public archive and AIFS and IFS from ECMWF's."""
+"""Forecasts for a storm: GFS from NOAA's archive, AIFS and IFS from ECMWF's, hurricane models from NCAR's."""
 
 import logging
+import re
 import threading
+import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from typing import Any
 
 import httpx
 import numpy as np
 
-from app.ml import ecmwf
+from app.ml import ecmwf, hurricane_models
 from app.ml.gfs import LEADS, cut, load_run, run_for
 
 logger = logging.getLogger("vorticast.ml.weather")
@@ -18,8 +21,12 @@ FIRST = datetime(2021, 3, 24, tzinfo=UTC)  # older runs have another layout and 
 ECMWF_FIRST = datetime(2024, 1, 16, tzinfo=UTC)
 TIMEOUT = httpx.Timeout(8, connect=4)
 KEEP = 64
+ATCF = "https://hurricanes.ral.ucar.edu/repository/data"
+ATCF_FIRST = datetime(2021, 1, 1, tzinfo=UTC)
+TRACKS_FRESH = 1800  # seconds before the list of storm tracks is read again
 
-_cache: OrderedDict[tuple, np.ndarray] = OrderedDict()
+_cache: OrderedDict[tuple, Any] = OrderedDict()
+_tracks: dict[tuple[str, int], tuple[float, dict[str, str]]] = {}
 _lock = threading.Lock()
 
 
@@ -68,14 +75,61 @@ def storm_pressure(when: datetime, lat: float, lon: float) -> np.ndarray | None:
     return _keep(key, patch.astype(np.float16))
 
 
-def _cached(key: tuple) -> np.ndarray | None:
+def storm_aids(when: datetime, lat: float, lon: float) -> dict[tuple[str, int], float] | None:
+    """Winds of the hurricane models by name and hours ahead. Empty when they have none, None when the archive fails."""
+    if when < ATCF_FIRST or when.hour % 6 or when.minute:
+        return {}
+    key = ("aids", when, round(lat, 2), round(lon, 2))
+    if (known := _cached(key)) is not None:
+        return known
+    basins, year = hurricane_models.season_files(when, lat, lon)
+    try:
+        with httpx.Client(timeout=TIMEOUT) as client, ThreadPoolExecutor(8) as pool:
+            for basin in basins:
+                for storm, track in _season_tracks(client, pool, basin, year).items():
+                    if hurricane_models.passes_by(track, when, lat, lon):
+                        answer = _first(client, "adecks_open", year, f"a{storm}.dat")
+                        lines = answer.text.splitlines() if answer is not None else []
+                        return _keep(key, hurricane_models.aid_winds(lines, when))
+    except (httpx.HTTPError, ValueError) as error:
+        logger.warning("No hurricane models for %s: %s", f"{when:%Y-%m-%d %H:%MZ}", type(error).__name__)
+        return None
+    return {}
+
+
+def _first(client: httpx.Client, folder: str, year: int, name: str) -> httpx.Response | None:
+    """Past seasons have a folder of their own, and the current one can also be in the main folder."""
+    for place in (f"{ATCF}/{folder}/{year}/{name}", f"{ATCF}/{folder}/{name}"):
+        answer = client.get(place)
+        if answer.status_code != 404:
+            answer.raise_for_status()
+            return answer
+    return None
+
+
+def _season_tracks(client: httpx.Client, pool: ThreadPoolExecutor, basin: str, year: int) -> dict[str, str]:
+    """Best-track files of a season's numbered storms, such as al052025."""
+    with _lock:
+        read, tracks = _tracks.get((basin, year), (0.0, {}))
+    if tracks and time.monotonic() - read < TRACKS_FRESH:
+        return tracks
+    index = _first(client, "bdecks_open", year, "")
+    names = sorted(set(re.findall(rf'href="b({basin}[0-4]\d{year})\.dat"', index.text if index is not None else "")))
+    files = pool.map(lambda n: _first(client, "bdecks_open", year, f"b{n}.dat"), names)
+    tracks = {n: a.text for n, a in zip(names, files, strict=True) if a is not None}
+    with _lock:
+        _tracks[basin, year] = (time.monotonic(), tracks)
+    return tracks
+
+
+def _cached(key: tuple) -> Any:
     with _lock:
         if key in _cache:
             _cache.move_to_end(key)
         return _cache.get(key)
 
 
-def _keep(key: tuple, patch: np.ndarray) -> np.ndarray:
+def _keep(key: tuple, patch: Any) -> Any:
     with _lock:
         _cache[key] = patch
         while len(_cache) > KEEP:

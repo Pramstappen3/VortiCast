@@ -21,6 +21,8 @@ export interface JavaPredictionResponse {
   evaluation_metadata?: {
     /** About 7 of 10 real outcomes lie this close to the forecast. */
     forecast_ranges?: { track_km: number; wind_kts: number; weather_model_used: boolean };
+    /** Version 3.2.0 and later: rises or falls by 10 kt or more in 24 hours. */
+    intensity_label?: { name: 'Strengthen' | 'Hold' | 'Weaken'; sure: boolean; chances: Record<string, number>; reasons: string[] };
   } | null;
   status: string;
   created_at: string;
@@ -135,6 +137,7 @@ export const predictionService = {
       modelName: `${trackLabel} | ${intensityLabel}`,
       modelShortCode: latest.model_version ? `v${latest.model_version}` : 'ML',
       issueTime: latest.issued_at_utc,
+      intensityLabel: latest.evaluation_metadata?.intensity_label,
       intelligence: latest.intelligence
         ? {
             reliabilityTier: latest.intelligence.reliability_tier,
