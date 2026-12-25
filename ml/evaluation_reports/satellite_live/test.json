@@ -1,0 +1,64 @@
+{
+  "images": 3714,
+  "storms": 123,
+  "per_class": [
+    434,
+    555,
+    1057,
+    750,
+    445,
+    285,
+    156,
+    32
+  ],
+  "served": {
+    "macro_f1": 0.291,
+    "accuracy": 0.327,
+    "distance": 0.95,
+    "within_one": 0.792
+  },
+  "live": {
+    "macro_f1": 0.477,
+    "accuracy": 0.536,
+    "distance": 0.559,
+    "within_one": 0.912
+  },
+  "live_wind_mae_kts": 7.6,
+  "always_most_common_class": {
+    "macro_f1": 0.055,
+    "accuracy": 0.285,
+    "distance": 1.266,
+    "within_one": 0.636
+  },
+  "distance_change_95": [
+    -0.453,
+    -0.331
+  ],
+  "live_confidence": {
+    "0.0-0.4": {
+      "images": 322,
+      "stated": 0.38,
+      "right": 0.37
+    },
+    "0.4-0.5": {
+      "images": 1602,
+      "stated": 0.45,
+      "right": 0.5
+    },
+    "0.5-0.6": {
+      "images": 1020,
+      "stated": 0.54,
+      "right": 0.54
+    },
+    "0.6-0.8": {
+      "images": 769,
+      "stated": 0.67,
+      "right": 0.66
+    },
+    "0.8-1.0": {
+      "images": 1,
+      "stated": 0.81,
+      "right": 0.0
+    }
+  }
+}

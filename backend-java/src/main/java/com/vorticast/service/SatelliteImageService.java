@@ -5,6 +5,7 @@ import com.vorticast.entity.SatelliteAnalysisRecord;
 import com.vorticast.entity.SatelliteImage;
 import com.vorticast.entity.Storm;
 import com.vorticast.entity.UserAccount;
+import com.vorticast.repository.ObservationRepository;
 import com.vorticast.repository.SatelliteAnalysisRecordRepository;
 import com.vorticast.repository.SatelliteImageRepository;
 import java.io.IOException;
@@ -14,6 +15,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.Objects;
@@ -27,8 +29,11 @@ import org.springframework.web.client.RestClient;
 @Service
 public class SatelliteImageService {
 
+    private static final String UPLOAD = "UPLOAD";
+
     private final SatelliteImageRepository imageRepository;
     private final SatelliteAnalysisRecordRepository analysisRepository;
+    private final ObservationRepository observationRepository;
     private final ObjectMapper objectMapper;
     private final Path uploadRoot;
     private final RestClient mlRestClient;
@@ -36,11 +41,13 @@ public class SatelliteImageService {
     public SatelliteImageService(
         SatelliteImageRepository imageRepository,
         SatelliteAnalysisRecordRepository analysisRepository,
+        ObservationRepository observationRepository,
         @Value("${vorticast.satellite-upload-dir:uploads/satellite}") String uploadDir,
         @Value("${vorticast.ml-service.base-url:http://localhost:8001/ml/v1}") String mlBaseUrl
     ) {
         this.imageRepository = imageRepository;
         this.analysisRepository = analysisRepository;
+        this.observationRepository = observationRepository;
         this.objectMapper = new ObjectMapper();
         this.uploadRoot = Path.of(uploadDir).toAbsolutePath().normalize();
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
@@ -87,10 +94,16 @@ public class SatelliteImageService {
 
         try {
             byte[] bytes = Files.readAllBytes(Path.of(image.getStoredPath()));
-            String payload = objectMapper.writeValueAsString(Map.of(
+            Map<String, Object> request = new HashMap<>(Map.of(
                 "image_base64", Base64.getEncoder().encodeToString(bytes),
                 "filename", image.getOriginalFilename()
             ));
+            if (!UPLOAD.equals(image.getSource())) {
+                // Only the hemisphere matters to the live model, so any position near the end of the track will do
+                observationRepository.findFirstByStormIdOrderByTimestampUtcDesc(image.getStorm().getId())
+                    .ifPresent(o -> request.put("live_feed_latitude", o.getLatitude()));
+            }
+            String payload = objectMapper.writeValueAsString(request);
             @SuppressWarnings("unchecked")
             Map<String, Object> mlResp = mlRestClient.post()
                 .uri("/satellite/classify")

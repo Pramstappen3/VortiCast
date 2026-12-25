@@ -42,16 +42,16 @@ def client() -> TestClient:
     return TestClient(app)
 
 
-def test_default_config_selects_v2():
+def test_default_config_selects_v3():
     cfg = Settings()
-    assert cfg.VORTICAST_MODEL_VERSION == "2.0.0"
+    assert cfg.VORTICAST_MODEL_VERSION == "3.1.0"
 
 
 def test_unsupported_model_version_raises_clear_error():
     with pytest.raises(ValueError, match="Unsupported VORTICAST_MODEL_VERSION"):
         Settings(VORTICAST_MODEL_VERSION="9.9.9")
     with pytest.raises(ValueError, match="Unsupported VORTICAST_MODEL_VERSION"):
-        ModelLoader(artifacts_dir=REAL_ARTIFACTS_DIR, model_version="3.0.0")
+        ModelLoader(artifacts_dir=REAL_ARTIFACTS_DIR, model_version="9.9.9")
 
 
 def test_health_degraded_when_artifacts_missing(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

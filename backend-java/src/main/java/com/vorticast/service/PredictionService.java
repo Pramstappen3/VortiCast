@@ -114,6 +114,9 @@ public class PredictionService {
             evalMetadata.put("factor_contributions", mlResult.factorContributions());
             evalMetadata.put("imputed_inputs", mlResult.imputedInputs() != null ? mlResult.imputedInputs() : List.of());
         }
+        if (mlResult.forecastRanges() != null) {
+            evalMetadata.put("forecast_ranges", mlResult.forecastRanges());
+        }
 
         Prediction pred = new Prediction();
         pred.setStorm(storm);

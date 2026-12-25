@@ -48,7 +48,7 @@ export const TrackPredictionPage: React.FC<TrackPredictionPageProps> = ({
             <span>AI Track Prediction</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            24-hour position and wind forecasts from Ridge regression models trained on IBTrACS storm tracks.
+            24-hour position and wind forecasts from XGBoost models that combine the storm&apos;s past track (IBTrACS) with the weather forecasts of NOAA (GFS) and ECMWF (AIFS and IFS).
           </p>
         </div>
 
@@ -183,14 +183,16 @@ export const TrackPredictionPage: React.FC<TrackPredictionPageProps> = ({
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-slate-400">Estimated Wind Speed:</span>
-                      <span className="font-mono font-bold text-rose-300">{formatWindSpeed(activePoint.windSpeedKnots)}</span>
+                      <span className="font-mono font-bold text-rose-300">{formatWindSpeed(activePoint.windSpeedKnots)}
+                        {activePoint.windRangeKnots !== undefined && ` ±${formatWindSpeed(activePoint.windRangeKnots)}`}
+                      </span>
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-slate-400">Estimated Pressure:</span>
                       <span className="font-mono text-amber-300">{formatPressure(activePoint.centralPressureHpa)}</span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-400">Average Track Error:</span>
+                      <span className="text-slate-400">{activePoint.isRange ? '70% Track Range:' : 'Average Track Error:'}</span>
                       <span className="font-mono text-slate-300">{formatTrackError(activePoint.uncertaintyRadiusKm)}</span>
                     </div>
                   </div>
@@ -198,7 +200,9 @@ export const TrackPredictionPage: React.FC<TrackPredictionPageProps> = ({
                   <div className="p-3 rounded-lg bg-navy-950/60 border border-slate-800 text-xs text-slate-400 space-y-1">
                     <span className="font-semibold text-slate-300 block">What the circle means</span>
                     <p className="leading-relaxed text-[11px]">
-                      Its radius is the model&apos;s average 24-hour track error on storms it was not trained on. It is the same for every storm, and the real position can fall outside it.
+                      {activePoint.isRange
+                        ? 'On storms the model was not trained on, the real position was inside the circle about 7 times out of 10. It is smaller when the model expects an easier forecast.'
+                        : 'Its radius is the model\u2019s average 24-hour track error on storms it was not trained on. It is the same for every storm, and the real position can fall outside it.'}
                     </p>
                   </div>
                 </>

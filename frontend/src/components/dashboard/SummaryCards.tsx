@@ -52,12 +52,12 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ stats, loading }) =>
     },
     {
       title: 'Average Track Error',
-      value: '181 km',
+      value: '69 km',
       subtext: '24h forecasts, 124 held-out storms',
       icon: ShieldCheck,
       iconColor: 'text-emerald-400',
       borderColor: 'border-emerald-500/30',
-      badge: 'Ridge v2.0.0',
+      badge: 'v3.1.0',
     },
     {
       title: 'Latest Observation',

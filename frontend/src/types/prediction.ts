@@ -4,7 +4,9 @@ export interface ForecastPoint extends TrackPoint {
   leadTimeHours: number;
   validTime: string;
   windSpeedKnots: number;
-  uncertaintyRadiusKm?: number; // average held-out track error of the model
+  uncertaintyRadiusKm?: number; // 70% range of this forecast, or the model's average held-out error (v1, v2)
+  isRange?: boolean; // true when uncertaintyRadiusKm is a 70% range
+  windRangeKnots?: number; // 70% range of the wind forecast
   intensityCategory: CycloneCategory;
 }
 

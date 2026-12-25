@@ -18,8 +18,12 @@ contourpy==1.4.0
 cycler==0.12.1
 debugpy==1.8.22
 defusedxml==0.7.1
+eccodes==2.51.0
+eccodeslib==2.50.2.38
+eckitlib==2.5.1.38
 executing==2.3.0
 fastjsonschema==2.22.3
+fckitlib==0.14.2.19
 fonttools==4.68.0
 fqdn==1.6.0
 h11==0.16.0
@@ -121,3 +125,4 @@ webencodings==0.6.1
 websocket-client==1.9.2
 widgetsnbextension==4.0.16
 xarray==2026.9.0
+xgboost-cpu==3.5.0

@@ -55,7 +55,7 @@ vorticast:
   ml-service:
     base-url: ${ML_SERVICE_BASE_URL:http://localhost:8001/ml/v1}
     connect-timeout-ms: ${ML_SERVICE_CONNECT_TIMEOUT_MS:2000}
-    read-timeout-ms: ${ML_SERVICE_READ_TIMEOUT_MS:5000}
+    read-timeout-ms: ${ML_SERVICE_READ_TIMEOUT_MS:25000}
   chat:
     api-key: ${GROQ_API_KEY:}
     base-url: ${GROQ_BASE_URL:https://api.groq.com/openai/v1}

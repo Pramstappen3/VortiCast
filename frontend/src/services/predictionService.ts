@@ -18,6 +18,10 @@ export interface JavaPredictionResponse {
   intensity_model_name: string | null;
   intensity_model_version: string | null;
   input_snapshot_id: string;
+  evaluation_metadata?: {
+    /** About 7 of 10 real outcomes lie this close to the forecast. */
+    forecast_ranges?: { track_km: number; wind_kts: number; weather_model_used: boolean };
+  } | null;
   status: string;
   created_at: string;
   intelligence?: {
@@ -89,7 +93,7 @@ export interface JavaPredictionComparisonResponse {
   limitations: string[];
 }
 
-/** Average 24-hour track error on 124 held-out storms, by track model version (see README). */
+/** Average 24-hour track error on 124 held-out storms, by track model version (see README). v3 has a range for each forecast. */
 const HELD_OUT_TRACK_ERROR_KM: Record<string, number> = { '1.0.0': 354, '2.0.0': 181 };
 
 export const predictionService = {
@@ -118,6 +122,7 @@ export const predictionService = {
     if (history.length === 0) return null;
     const latest = history[history.length - 1];
     const windKts = latest.predicted_wind_speed_kts ?? 0;
+    const ranges = latest.evaluation_metadata?.forecast_ranges;
     const category = classifyWindCategory(windKts);
     const trackLabel = `${latest.model_name || 'TrackModel'} v${latest.model_version || 'Not recorded'}`;
     const intensityLabel = latest.intensity_model_version
@@ -169,7 +174,9 @@ export const predictionService = {
           lon: latest.predicted_longitude,
           windSpeedKnots: windKts,
           centralPressureHpa: undefined,
-          uncertaintyRadiusKm: HELD_OUT_TRACK_ERROR_KM[latest.model_version],
+          uncertaintyRadiusKm: ranges?.track_km ?? HELD_OUT_TRACK_ERROR_KM[latest.model_version],
+          isRange: ranges !== undefined,
+          windRangeKnots: ranges?.wind_kts,
           intensityCategory: category,
           category,
           type: 'PREDICTED',
