@@ -33,6 +33,7 @@ services:
       SATELLITE_MODEL_PATH: ${SATELLITE_MODEL_PATH:-/app/saved_models/efficientnet_b0_ensemble/seed_42.pt,/app/saved_models/efficientnet_b0_ensemble/seed_43.pt,/app/saved_models/efficientnet_b0_ensemble/seed_44.pt}
       # Used only for the NASA images of the live feed. Leave it empty to use the model above for them as well.
       SATELLITE_LIVE_MODEL_PATH: ${SATELLITE_LIVE_MODEL_PATH-/app/saved_models/satellite_live/live_1.pt,/app/saved_models/satellite_live/live_2.pt}
+      SATELLITE_INFRARED_MODEL_PATH: ${SATELLITE_INFRARED_MODEL_PATH-/app/saved_models/satellite_live/live_ir_1.pt,/app/saved_models/satellite_live/live_ir_2.pt}
     ports:
       - "8001:8001"
     volumes:

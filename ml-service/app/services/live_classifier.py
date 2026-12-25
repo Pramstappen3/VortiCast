@@ -5,13 +5,16 @@ It is trained only on such images, so uploaded photos keep going to the other mo
 
 import io
 import logging
+import math
 import os
 import threading
 from pathlib import Path
 
+import numpy as np
 import torch
 from PIL import Image, ImageOps
 from torch import nn
+from torch.nn import functional
 from torchvision import models, transforms
 
 from app.services.satellite_classifier import T_NUMBER_CLASSES, SatelliteModelUnavailableError
@@ -40,14 +43,25 @@ class LiveClassifier:
     def available(self) -> bool:
         return bool(self.paths) and all(p.is_file() for p in self.paths)
 
+    def _build(self) -> nn.Module:
+        net = models.convnext_tiny(weights=None)
+        net.classifier[-1] = nn.Linear(net.classifier[-1].in_features, len(T_NUMBER_CLASSES) + 1)  # and the wind
+        return net
+
+    def _ready(self) -> list[nn.Module]:
+        try:
+            return self._load()
+        except Exception as exc:
+            logger.exception("Failed to load the live satellite model")
+            raise SatelliteModelUnavailableError("Failed to initialize the live satellite model.") from exc
+
     def _load(self) -> list[nn.Module]:
         with self._lock:
             if self._models is None:
                 loaded = []
                 for path in self.paths:
                     saved = torch.load(path, map_location="cpu", weights_only=True)
-                    net = models.convnext_tiny(weights=None)
-                    net.classifier[-1] = nn.Linear(net.classifier[-1].in_features, len(T_NUMBER_CLASSES) + 1)
+                    net = self._build()
                     net.load_state_dict({k: v.float() if v.is_floating_point() else v for k, v in saved["state"].items()})
                     loaded.append(net.eval())
                 self._models = loaded
@@ -62,11 +76,7 @@ class LiveClassifier:
         if latitude < 0:  # southern storms turn the other way, so they are mirrored as in training
             image = ImageOps.flip(image)
         x = _TO_INPUT(image.resize((INPUT_PIXELS, INPUT_PIXELS), Image.Resampling.BILINEAR))
-        try:
-            nets = self._load()
-        except Exception as exc:
-            logger.exception("Failed to load the live satellite model")
-            raise SatelliteModelUnavailableError("Failed to initialize the live satellite model.") from exc
+        nets = self._ready()
         with torch.inference_mode():
             batch = torch.stack([torch.rot90(x, k, (1, 2)) for k in range(4)])
             probs = torch.stack([net(batch)[:, : len(T_NUMBER_CLASSES)].softmax(1).mean(0) for net in nets]).mean(0)
@@ -74,7 +84,67 @@ class LiveClassifier:
         return T_NUMBER_CLASSES[int(index)], float(confidence), MODEL_NAME, MODEL_VERSION
 
 
+INFRARED_NAME = "live_nasa_infrared_convnext"
+INFRARED_VERSION = "3.0.0"
+# Where each class after the first starts, in knots of estimated wind, and the class limits of the recorded wind.
+# From ml/evaluation_reports/satellite_live/pass_mark_infrared.md. With the most likely class, T2 was never chosen.
+STARTS = (22.0, 26.0, 42.0, 62.0, 93.0, 115.0, 140.4)
+LIMITS = (24.3, 29.7, 44.8, 64.8, 90.2, 115.0, 140.4)
+SPREAD = (6.9, 0.032)  # typical error of the estimated wind: a + b * wind
+WIND_MEAN, WIND_STD = 55.0, 30.0
+_MEAN = torch.tensor([0.485, 0.456, 0.406, 0.55, 0.42, 0.52])[:, None, None]
+_STD = torch.tensor([0.229, 0.224, 0.225, 0.28, 0.24, 0.14])[:, None, None]
+
+
+def class_of_wind(wind: float) -> tuple[str, float]:
+    """The class and the chance that the recorded wind lies in it."""
+    index = sum(wind >= start for start in STARTS)
+    spread = SPREAD[0] + SPREAD[1] * wind
+
+    def below(limit: float) -> float:
+        return 0.5 * (1 + math.erf((limit - wind) / spread / math.sqrt(2)))
+
+    upper = below(LIMITS[index]) if index < len(LIMITS) else 1.0
+    lower = below(LIMITS[index - 1]) if index else 0.0
+    return T_NUMBER_CLASSES[index], upper - lower
+
+
+class InfraredClassifier(LiveClassifier):
+    """Estimates the wind from the colour and the infrared image of one pass. The class follows from the wind."""
+
+    def __init__(self, paths: str | None = None) -> None:
+        super().__init__(paths if paths is not None else os.getenv("SATELLITE_INFRARED_MODEL_PATH", ""))
+
+    def _build(self) -> nn.Module:
+        net = super()._build()
+        net.features[0][0] = nn.Conv2d(6, 96, 4, 4)
+        return net
+
+    def predict(self, image_bytes: bytes, infrared_bytes: bytes, latitude: float) -> tuple[str, float, str, str]:
+        try:
+            with Image.open(io.BytesIO(image_bytes)) as opened:
+                colour = opened.convert("RGB").resize((TRAINED_PIXELS, TRAINED_PIXELS), Image.Resampling.BOX)
+            with Image.open(io.BytesIO(infrared_bytes)) as opened:
+                heat = opened.convert("RGBA").resize((TRAINED_PIXELS, TRAINED_PIXELS), Image.Resampling.NEAREST)
+        except Exception as exc:
+            raise ValueError("Invalid or corrupted image data.") from exc
+        pixels = np.asarray(heat)
+        pair = np.concatenate([np.asarray(colour), pixels[..., :3] * (pixels[..., 3:] > 127)], axis=2)
+        if latitude < 0:
+            pair = pair[::-1]
+        x = torch.from_numpy(np.ascontiguousarray(pair)).permute(2, 0, 1).float()[None] / 255
+        x = functional.interpolate(x, (INPUT_PIXELS, INPUT_PIXELS), mode="bilinear", align_corners=False)
+        x = (x[0] - _MEAN) / _STD
+        nets = self._ready()
+        with torch.inference_mode():
+            batch = torch.stack([torch.rot90(x, k, (1, 2)) for k in range(4)])
+            wind = torch.stack([net(batch)[:, len(T_NUMBER_CLASSES)].mean() for net in nets]).mean()
+        t_number, confidence = class_of_wind(float(wind) * WIND_STD + WIND_MEAN)
+        return t_number, confidence, INFRARED_NAME, INFRARED_VERSION
+
+
 _live: LiveClassifier | None = None
+_infrared: InfraredClassifier | None = None
 
 
 def get_live_classifier() -> LiveClassifier:
@@ -82,3 +152,10 @@ def get_live_classifier() -> LiveClassifier:
     if _live is None:
         _live = LiveClassifier()
     return _live
+
+
+def get_infrared_classifier() -> InfraredClassifier:
+    global _infrared
+    if _infrared is None:
+        _infrared = InfraredClassifier()
+    return _infrared

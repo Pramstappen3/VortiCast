@@ -14,7 +14,9 @@ import com.vorticast.repository.StormRepository;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,7 +30,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -38,6 +40,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class LiveSatelliteIngestionTests {
 
     private static final AtomicBoolean ML_IS_UP = new AtomicBoolean(true);
+    private static final AtomicReference<String> LAST_REQUEST = new AtomicReference<>("");
     private static HttpServer mlService;
 
     @Autowired private MockMvc mockMvc;
@@ -50,7 +53,7 @@ class LiveSatelliteIngestionTests {
     static void mlService(DynamicPropertyRegistry registry) throws IOException {
         mlService = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         mlService.createContext("/ml/v1/satellite/classify", exchange -> {
-            exchange.getRequestBody().readAllBytes();
+            LAST_REQUEST.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             byte[] body = "{\"predicted_t_number\":\"T4\",\"confidence_score\":0.5,\"model_name\":\"m\",\"model_version\":\"1\"}"
                 .getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -84,12 +87,27 @@ class LiveSatelliteIngestionTests {
         stormRepository.deleteById(stormId);
     }
 
-    private MockHttpServletRequestBuilder send(String type) {
-        return multipart("/api/v1/internal/ingestion/satellite-images")
-            .file(new MockMultipartFile("file", "x.jpg", type, new byte[] {1, 2, 3}))
-            .param("storm_id", String.valueOf(stormId))
+    private MockMultipartHttpServletRequestBuilder send(String type) {
+        MockMultipartHttpServletRequestBuilder request = multipart("/api/v1/internal/ingestion/satellite-images")
+            .file(new MockMultipartFile("file", "x.jpg", type, new byte[] {1, 2, 3}));
+        request.param("storm_id", String.valueOf(stormId))
             .param("source", "NASA_VIIRS_NOAA20")
             .param("captured_at_utc", "2026-12-20T01:30:00Z");
+        return request;
+    }
+
+    @Test
+    void theInfraredImageOfThePassGoesToTheModel() throws Exception {
+        byte[] heat = {4, 5, 6};
+        mockMvc.perform(send("image/jpeg").file(new MockMultipartFile("infrared", "i.png", "image/png", heat))
+                .header("X-Internal-Token", "test-ingest-token"))
+            .andExpect(jsonPath("$.status").value("COMPLETED"));
+        assertThat(LAST_REQUEST.get())
+            .contains("\"infrared_base64\":\"" + Base64.getEncoder().encodeToString(heat) + "\"");
+
+        mockMvc.perform(send("image/jpeg").file(new MockMultipartFile("infrared", "i.jpg", "image/jpeg", heat))
+                .header("X-Internal-Token", "test-ingest-token"))
+            .andExpect(status().isBadRequest());
     }
 
     @Test

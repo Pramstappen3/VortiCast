@@ -333,14 +333,15 @@ Reports are written to `ml/evaluation_reports/`.
 - The ML service loads the checkpoint set by `SATELLITE_MODEL_PATH`, or averages several separated by commas. Without it, the service reports `SATELLITE_MODEL_NOT_TRAINED` (503). `docker-compose.yml` uses the three files in `ml/saved_models/efficientnet_b0_ensemble/`. To go back to the single model, set `SATELLITE_MODEL_PATH=/app/saved_models/efficientnet_b0_finetuned/efficientnet_b0_best.pt` in the root `.env` and run `docker compose up -d ml-service`.
 
 ### Satellite Classifier for Live Images (ConvNeXt-Tiny) — Experimental
-The live feed's NASA images look different from the photos above, so they have their own model: two ConvNeXt-Tiny networks trained on 14,096 NASA GIBS images from 2002 to October 2025, with the class taken from the IBTrACS wind. On 3,714 images of 123 later storms, scored once:
+The live feed's NASA images look different from the photos above, so they have their own model. Two ConvNeXt-Tiny networks look at the colour image and the infrared image (cloud-top temperature) of the same satellite pass and estimate the wind. The T-number follows from the mean of the two estimates. They were trained on 14,096 NASA GIBS image pairs from 2002 to October 2025, with the wind taken from IBTrACS. On 3,714 images of 123 later storms:
 
-| On the same images | Exactly right | Within one class | Macro F1 |
-| :--- | ---: | ---: | ---: |
-| Model for uploaded photos | 33% | 79% | 0.29 |
-| **Model for live images** | **54%** | **91%** | **0.48** |
+| On the same images | Exactly right | Within one class | Macro F1 | Precision | Recall |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Model for uploaded photos | 33% | 79% | 0.29 | - | - |
+| Colour only | 54% | 91% | 0.48 | 0.45 | 0.53 |
+| **Colour and infrared (default)** | **59%** | **97%** | **0.59** | **0.59** | **0.61** |
 
-These numbers cannot be compared with the 0.41 above, because the images are different. The ML service loads the checkpoints in `SATELLITE_LIVE_MODEL_PATH`, and uses the photo model for all images without them. Rules and results: `ml/evaluation_reports/satellite_live/`.
+These numbers cannot be compared with the 0.41 above, because the images are different. The test storms were scored twice for live models, once for each of the last two rows. The ML service loads the checkpoints in `SATELLITE_INFRARED_MODEL_PATH`. When an image has no infrared partner it uses the colour-only ones in `SATELLITE_LIVE_MODEL_PATH`, and without those the photo model. Rules and results: `ml/evaluation_reports/satellite_live/`.
 
 ### Live Satellite Feed — Experimental
 The `live-feed` container (`ml/src/live/satellite_feed.py`) looks for new data every 30 minutes:
@@ -348,7 +349,7 @@ The `live-feed` container (`ml/src/live/satellite_feed.py`) looks for new data e
 2. For storms with a position in the last 5 days, it requests a new 24-hour forecast when the newest position has a measured wind and no forecast yet.
 3. For the same storms, it adds the sea surface temperature (NOAA OISST) to positions that have none. NOAA publishes each day about two days later, as a preliminary value.
 4. It downloads new daytime colour images from NOAA-20, NOAA-21 and Aqua (NASA GIBS), centred on the storm.
-5. It sends them to `POST /api/v1/internal/ingestion/satellite-images`, which stores each image once and runs the satellite classifier on it. The Overview page shows the results.
+5. It adds the infrared image of the same pass when NASA has it, and sends them to `POST /api/v1/internal/ingestion/satellite-images`, which stores each image once and runs the satellite classifier on it. The Overview page shows the results.
 
 Each satellite passes over a storm about once a day in daylight, so expect up to three new images a day. IBTrACS positions can be days old, and an image is only used within 6 hours of a known position. The 10-minute infrared images on the map (GOES and Himawari) are for viewing only, because the model was not trained on them.
 

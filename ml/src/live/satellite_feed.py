@@ -47,6 +47,13 @@ SATELLITES = {
     "VIIRS_NOAA21": ("VIIRS_NOAA21_CorrectedReflectance_TrueColor", 13.5, datetime(2023, 2, 10, tzinfo=UTC)),
     "MODIS_AQUA": ("MODIS_Aqua_CorrectedReflectance_TrueColor", 13.5, datetime(2002, 7, 4, tzinfo=UTC)),
 }
+# Cloud-top temperature of the same passes
+INFRARED = {
+    "VIIRS_NOAA20": "VIIRS_NOAA20_Brightness_Temp_BandI5_Day",
+    "VIIRS_NOAA21": "VIIRS_NOAA21_Brightness_Temp_BandI5_Day",
+    "MODIS_AQUA": "MODIS_Aqua_Brightness_Temp_Band31_Day",
+}
+INFRARED_PIXELS = 206  # the detail of the training images
 HALF_WIDTH = 5.5  # degrees, the middle of the range used for the training images
 PIXELS = 448
 MAX_GAP = timedelta(hours=6)  # a position is trusted for this long after a fix
@@ -131,23 +138,25 @@ def image_parts(p: SatellitePass) -> list[tuple[float, float, datetime]]:
     return [(west, east, p.day)]
 
 
-def download(session: requests.Session, p: SatellitePass) -> Image.Image:
+def download(session: requests.Session, p: SatellitePass, infrared: bool = False) -> Image.Image:
+    pixels, mode = (INFRARED_PIXELS, "RGBA") if infrared else (PIXELS, "RGB")
     south = max(-90.0, min(90.0 - 2 * HALF_WIDTH, p.lat - HALF_WIDTH))
-    canvas = Image.new("RGB", (PIXELS, PIXELS))
+    canvas = Image.new(mode, (pixels, pixels))
     x = 0
     parts = image_parts(p)
     for i, (west, east, day) in enumerate(parts):
-        width = PIXELS - x if i == len(parts) - 1 else round(PIXELS * (east - west) / (2 * HALF_WIDTH))
+        width = pixels - x if i == len(parts) - 1 else round(pixels * (east - west) / (2 * HALF_WIDTH))
         if width < 1:
             continue
         response = session.get(GIBS_URL, timeout=DOWNLOAD_TIMEOUT, params={
-            "SERVICE": "WMS", "REQUEST": "GetMap", "VERSION": "1.3.0", "LAYERS": SATELLITES[p.source][0],
-            "STYLES": "", "CRS": "EPSG:4326", "FORMAT": "image/jpeg", "TIME": f"{day:%Y-%m-%d}",
+            "SERVICE": "WMS", "REQUEST": "GetMap", "VERSION": "1.3.0", "STYLES": "",
+            "LAYERS": INFRARED[p.source] if infrared else SATELLITES[p.source][0], "CRS": "EPSG:4326",
+            "FORMAT": "image/png" if infrared else "image/jpeg", "TRANSPARENT": str(infrared).upper(), "TIME": f"{day:%Y-%m-%d}",
             "BBOX": f"{south:.3f},{west:.3f},{south + 2 * HALF_WIDTH:.3f},{east:.3f}",
-            "WIDTH": width, "HEIGHT": PIXELS,
+            "WIDTH": width, "HEIGHT": pixels,
         })
         response.raise_for_status()
-        canvas.paste(Image.open(io.BytesIO(response.content)).convert("RGB"), (x, 0))
+        canvas.paste(Image.open(io.BytesIO(response.content)).convert(mode), (x, 0))
         x += width
     return canvas
 
@@ -268,7 +277,7 @@ class LiveFeed:
                     if now - p.time > timedelta(days=1):
                         self.unusable.add(key)
                     continue
-                result = self._send(storm["id"], p, image)
+                result = self._send(storm["id"], p, image, self._infrared(storm["name"], p))
             except (requests.RequestException, OSError) as error:
                 logger.warning("%s %s %s: %s", storm["name"], p.source, p.time, type(error).__name__)
                 continue
@@ -277,14 +286,30 @@ class LiveFeed:
             sent += 1
         return sent
 
-    def _send(self, storm_id: int, p: SatellitePass, image: Image.Image) -> dict[str, Any]:
+    def _infrared(self, name: str, p: SatellitePass) -> Image.Image | None:
+        """The infrared image of the pass. Without it the backend uses the model for colour images."""
+        try:
+            image = download(self.session, p, infrared=True)
+        except (requests.RequestException, OSError) as error:
+            logger.warning("%s %s %s: no infrared image: %s", name, p.source, p.time, type(error).__name__)
+            return None
+        seen = np.asarray(image)[..., 3] > 127
+        middle = slice(3 * INFRARED_PIXELS // 8, 5 * INFRARED_PIXELS // 8)
+        return image if seen.mean() > 0.85 and seen[middle, middle].mean() > 0.98 else None
+
+    def _send(self, storm_id: int, p: SatellitePass, image: Image.Image, infrared: Image.Image | None) -> dict[str, Any]:
         buffer = io.BytesIO()
         image.save(buffer, "JPEG", quality=95)
+        files = {"file": ("pass.jpg", buffer.getvalue(), "image/jpeg")}
+        if infrared is not None:
+            heat = io.BytesIO()
+            infrared.save(heat, "PNG")
+            files["infrared"] = ("infrared.png", heat.getvalue(), "image/png")
         response = self.session.post(
             f"{self.api_url}/internal/ingestion/satellite-images", timeout=120,
             headers={"X-Internal-Token": self.token},
             data={"storm_id": storm_id, "source": p.source, "captured_at_utc": f"{p.time:%Y-%m-%dT%H:%M:%SZ}"},
-            files={"file": ("pass.jpg", buffer.getvalue(), "image/jpeg")},
+            files=files,
         )
         response.raise_for_status()
         return response.json()
