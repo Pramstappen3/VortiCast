@@ -231,9 +231,8 @@ export const App: React.FC = () => {
             path="/environmental-analytics"
             element={
               <EnvironmentalAnalyticsPage
-                cyclones={cyclones}
                 selectedCyclone={selectedCyclone}
-                onSelectCyclone={handleSelectCyclone}
+                onOpenStorm={handleOpenStorm}
               />
             }
           />
