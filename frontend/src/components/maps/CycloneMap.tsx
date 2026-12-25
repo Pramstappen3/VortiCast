@@ -60,6 +60,8 @@ const RecenterMap: React.FC<{ center: [number, number]; zoom?: number }> = ({ ce
   return null;
 };
 
+const touchScreen = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+
 // Stops zooming out at about one world, whatever the width of the map
 const LimitZoomOut: React.FC = () => {
   const map = useMap();
@@ -120,6 +122,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
   const todayUtc = getUtcDateString(0);
   const yesterdayUtc = getUtcDateString(-1);
 
+  const [legendOpen, setLegendOpen] = useState(false); // phones only
   const [satelliteEnabled, setSatelliteEnabled] = useState<boolean>(false);
   const [controlsExpanded, setControlsExpanded] = useState<boolean>(false);
   const [selectedLayerId, setSelectedLayerId] = useState<string>(GIBS_LAYERS[0].id);
@@ -279,7 +282,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
   return (
     <div className="relative isolate w-full h-full min-h-[460px] rounded-xl overflow-hidden border border-slate-800 shadow-panel">
       {/* NASA GIBS Satellite Layer Control Panel */}
-      <div className="absolute top-3 left-14 z-[400] max-w-xs">
+      <div className="map-tools absolute top-3 left-14 z-[400] max-w-xs">
         <div className="bg-navy-900/90 backdrop-blur-md border border-slate-800 rounded-lg shadow-lg text-xs text-slate-200">
           <div className="flex items-center justify-between gap-2 px-2.5 py-2">
             <button
@@ -475,12 +478,22 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
       </div>
 
       {/* Map Legend Overlay */}
-      <div className="absolute top-3 right-3 z-[400] bg-navy-900/90 backdrop-blur-md border border-slate-800 p-2.5 rounded-lg shadow-lg text-[11px] text-slate-300">
-        <div className="font-semibold text-slate-200 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+      <div className="absolute bottom-8 left-3 sm:bottom-auto sm:left-auto sm:top-3 sm:right-3 z-[400] bg-navy-900/90 backdrop-blur-md border border-slate-800 p-2.5 rounded-lg shadow-lg text-[11px] text-slate-300">
+        {/* On a phone the legend would cover the map, so it opens on a tap */}
+        <button
+          type="button"
+          onClick={() => setLegendOpen((open) => !open)}
+          aria-expanded={legendOpen}
+          className="sm:hidden font-semibold text-slate-200 uppercase tracking-wider flex items-center gap-1.5"
+        >
+          <span className="h-2 w-2 rounded-full bg-cyan-400"></span>
+          <span>{legendOpen ? 'Hide legend' : 'Legend'}</span>
+        </button>
+        <div className="hidden sm:flex font-semibold text-slate-200 uppercase tracking-wider mb-1.5 items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-cyan-400"></span>
           <span>Track Classification</span>
         </div>
-        <div className="space-y-1">
+        <div className={`space-y-1 mt-1.5 sm:mt-0 sm:block ${legendOpen ? '' : 'hidden'}`}>
           <div className="flex items-center gap-2">
             <span className="w-3 h-0.5 bg-amber-400"></span>
             <span>Observed Track</span>
@@ -516,6 +529,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
         center={defaultCenter}
         zoom={selectedCyclone ? 5 : 4}
         scrollWheelZoom={true}
+        zoomSnap={touchScreen ? 0 : 1} // a pinch stops where the fingers stop
         maxBoundsViscosity={1}
         className="w-full h-full"
       >

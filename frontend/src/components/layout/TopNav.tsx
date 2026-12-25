@@ -62,9 +62,9 @@ export const TopNav: React.FC<TopNavProps> = ({
   }, []);
 
   return (
-    <header className="h-16 bg-navy-900 border-b border-slate-800/80 sticky top-0 z-30 px-4 lg:px-6 flex items-center justify-between gap-4">
+    <header className="h-16 bg-navy-900 border-b border-slate-800/80 sticky top-0 z-30 px-2 sm:px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-4">
       {/* Left: Mobile hamburger & Active Cyclone Quick Switcher */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1 sm:gap-3 min-w-0">
         <button
           onClick={onOpenMobileSidebar}
           className="lg:hidden p-2 text-slate-400 hover:text-slate-100 rounded-lg hover:bg-slate-800/60"
@@ -74,8 +74,8 @@ export const TopNav: React.FC<TopNavProps> = ({
         </button>
 
         {/* Cyclone Selection Dropdown */}
-        <div className="relative">
-          <div className="flex items-center gap-2 bg-navy-950/70 border border-slate-700/60 rounded-lg px-3 py-1.5 hover:border-slate-600 transition-colors">
+        <div className="relative min-w-0">
+          <div className="flex items-center gap-2 sm:bg-navy-950/70 sm:border border-slate-700/60 rounded-lg sm:px-3 py-1.5 hover:border-slate-600 transition-colors">
             <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold hidden sm:inline">
               Target Cyclone:
             </span>
@@ -84,7 +84,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               value={selectedCyclone?.id ?? ''}
               name={selectedCyclone?.name}
               onPick={onOpenStorm}
-              className="w-44 sm:w-64"
+              className="w-44 min-w-0 sm:w-64"
             />
             {selectedCyclone && (
               <span className="hidden xl:inline text-xs font-mono text-slate-300 whitespace-nowrap">
@@ -102,7 +102,7 @@ export const TopNav: React.FC<TopNavProps> = ({
       </div>
 
       {/* Right controls: Data status indicator, Refresh, Notifications, Profile */}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-shrink-0 items-center gap-1 sm:gap-3">
         {/* Data status: text only, it is not a button */}
         <div
           className="flex items-center gap-1.5 text-xs text-slate-300 cursor-default"
@@ -151,7 +151,8 @@ export const TopNav: React.FC<TopNavProps> = ({
         {/* Account */}
         <Link
           to={user?.role === 'ADMIN' ? '/admin' : '/login'}
-          className="flex items-center gap-2 pl-3 border-l border-slate-800 text-xs text-slate-300 hover:text-cyan-300"
+          className="flex items-center gap-2 p-2 sm:py-0 sm:pr-0 sm:pl-3 border-l border-slate-800 text-xs text-slate-300 hover:text-cyan-300"
+          aria-label={user ? 'Account' : 'Administrator sign in'}
           title={user ? `Signed in as ${user.display_name || user.username}` : 'Administrator sign in'}
         >
           {user ? (
