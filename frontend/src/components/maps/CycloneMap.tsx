@@ -277,7 +277,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
   ];
 
   return (
-    <div className="relative w-full h-full min-h-[460px] rounded-xl overflow-hidden border border-slate-800 shadow-panel">
+    <div className="relative isolate w-full h-full min-h-[460px] rounded-xl overflow-hidden border border-slate-800 shadow-panel">
       {/* NASA GIBS Satellite Layer Control Panel */}
       <div className="absolute top-3 left-14 z-[400] max-w-xs">
         <div className="bg-navy-900/90 backdrop-blur-md border border-slate-800 rounded-lg shadow-lg text-xs text-slate-200">

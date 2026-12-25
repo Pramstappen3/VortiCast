@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Cyclone } from '../types/cyclone';
 import { PredictionRun, ForecastPoint } from '../types/prediction';
 import { CycloneMap } from '../components/maps/CycloneMap';
+import { StormPicker } from '../components/ui/StormPicker';
 import { Card, CardHeader, CardContent } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { 
@@ -15,6 +16,7 @@ interface TrackPredictionPageProps {
   cyclones: Cyclone[];
   selectedCyclone: Cyclone | null;
   onSelectCyclone: (c: Cyclone) => void;
+  onOpenStorm: (id: string) => Promise<void>;
   prediction: PredictionRun | null;
   onPredictionGenerated?: () => Promise<void> | void;
 }
@@ -23,6 +25,7 @@ export const TrackPredictionPage: React.FC<TrackPredictionPageProps> = ({
   cyclones,
   selectedCyclone,
   onSelectCyclone,
+  onOpenStorm,
   prediction,
 }) => {
   const [showCone, setShowCone] = useState(true);
@@ -70,20 +73,13 @@ export const TrackPredictionPage: React.FC<TrackPredictionPageProps> = ({
             {/* Cyclone Selector */}
             <div className="flex items-center gap-2">
               <span className="text-xs text-slate-400">Cyclone:</span>
-              <select
-                value={selectedCyclone?.id || ''}
-                onChange={(e) => {
-                  const target = cyclones.find((c) => c.id === e.target.value);
-                  if (target) onSelectCyclone(target);
-                }}
-                className="bg-navy-950 text-cyan-300 font-semibold border border-slate-700 rounded-md px-2.5 py-1 text-xs outline-none"
-              >
-                {cyclones.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.code})
-                  </option>
-                ))}
-              </select>
+              <StormPicker
+                label="Cyclone"
+                value={selectedCyclone?.id ?? ''}
+                name={selectedCyclone?.name}
+                onPick={onOpenStorm}
+                className="w-64"
+              />
             </div>
 
             {/* Layer Toggles */}

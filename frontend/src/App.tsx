@@ -20,6 +20,8 @@ import { predictionService } from './services/predictionService';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { Button } from './components/ui/Button';
 import { Units, getUnits, saveUnits } from './utils/units';
+import { StormListContext } from './components/ui/StormPicker';
+import { HistoricalCycloneArchiveRecord } from './mocks/mockData';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 
 export const App: React.FC = () => {
@@ -33,6 +35,7 @@ export const App: React.FC = () => {
         : recentCyclones,
     [recentCyclones, selectedCyclone]
   );
+  const [allStorms, setAllStorms] = useState<HistoricalCycloneArchiveRecord[]>([]);
   const selectedId = useRef<string | null>(null);
   const [summaryStats, setSummaryStats] = useState<CycloneSummaryStats | null>(null);
   const [currentPrediction, setCurrentPrediction] = useState<PredictionRun | null>(null);
@@ -63,6 +66,11 @@ export const App: React.FC = () => {
       setLoading(true);
     }
     setError(null);
+    // Only the storm pickers need this longer list, so the page does not wait for it.
+    cycloneService
+      .getHistoricalArchive()
+      .then(setAllStorms)
+      .catch((err) => console.error('[VortiCast] Could not load the list of storms:', err));
 
     try {
       const [statsRes, cyclonesRes] = await Promise.all([
@@ -165,14 +173,13 @@ export const App: React.FC = () => {
 
   return (
     <ErrorBoundary>
+      <StormListContext.Provider value={allStorms}>
       <BrowserRouter>
         <Routes>
         <Route
           element={
             <Layout
-              cyclones={cyclones}
               selectedCyclone={selectedCyclone}
-              onSelectCyclone={handleSelectCyclone}
               onOpenStorm={handleOpenStorm}
               onRefresh={() => loadData(true)}
               isRefreshing={isRefreshing}
@@ -211,6 +218,7 @@ export const App: React.FC = () => {
                 cyclones={cyclones}
                 selectedCyclone={selectedCyclone}
                 onSelectCyclone={handleSelectCyclone}
+                onOpenStorm={handleOpenStorm}
                 prediction={currentPrediction}
                 onPredictionGenerated={() => loadData(true)}
               />
@@ -222,7 +230,7 @@ export const App: React.FC = () => {
               <CycloneAnalysisPage
                 cyclones={cyclones}
                 selectedCyclone={selectedCyclone}
-                onSelectCyclone={handleSelectCyclone}
+                onOpenStorm={handleOpenStorm}
                 prediction={currentPrediction}
               />
             }
@@ -286,6 +294,7 @@ export const App: React.FC = () => {
         </Route>
       </Routes>
     </BrowserRouter>
+    </StormListContext.Provider>
     </ErrorBoundary>
   );
 };

@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { Shield, Plus, Pencil, Trash2, Upload, Cpu, CheckCircle2, AlertCircle, LogOut } from 'lucide-react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
+import { Search, Shield, Plus, Pencil, Trash2, Upload, Cpu, CheckCircle2, AlertCircle, LogOut } from 'lucide-react';
 import { Cyclone } from '../types/cyclone';
 import { apiConfig } from '../services/api';
 import { authService } from '../services/authService';
+import { StormListContext, StormPicker, lastDay, searchStorms } from '../components/ui/StormPicker';
 import { Card, CardHeader, CardContent } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -33,6 +34,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ cyclones
   const [name, setName] = useState('');
   const [basin, setBasin] = useState('EP');
   const [editingId, setEditingId] = useState<string | null>(null);
+
+  const storms = useContext(StormListContext);
+  const [recordSearch, setRecordSearch] = useState('');
+  const foundStorms = useMemo(() => searchStorms(storms, recordSearch), [storms, recordSearch]);
 
   const [selectedStormId, setSelectedStormId] = useState<string>(cyclones[0]?.id || '');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -110,8 +115,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ cyclones
     }
   };
 
-  const handleDeleteCyclone = async (id: string) => {
-    if (!window.confirm('Delete this cyclone record?')) return;
+  const handleDeleteCyclone = async (id: string, title: string) => {
+    if (!window.confirm(`Delete ${title}? This also deletes its track, forecasts and photos, and cannot be undone.`)) return;
     setErrorMsg(null);
     setStatusMsg(null);
     try {
@@ -261,6 +266,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ cyclones
                 <option value="NI">NI (North Indian)</option>
                 <option value="SI">SI (South Indian)</option>
                 <option value="SP">SP (South Pacific)</option>
+                <option value="SA">SA (South Atlantic)</option>
               </select>
               <div className="flex gap-2">
                 <Button type="submit" variant="primary" size="sm">
@@ -281,17 +287,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ cyclones
           <CardHeader title="Satellite Image Upload & AI Analysis" />
           <CardContent className="space-y-4">
             <form onSubmit={handleUploadImage} className="space-y-3">
-              <select
-                value={selectedStormId}
-                onChange={(e) => setSelectedStormId(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-navy-950 border border-slate-700 text-slate-100 text-xs"
-              >
-                {cyclones.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} ({c.code})
-                  </option>
-                ))}
-              </select>
+              <StormPicker label="Storm of the image" value={selectedStormId} onPick={setSelectedStormId} />
               <input
                 type="file"
                 accept="image/png,image/jpeg"
@@ -381,27 +377,43 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ cyclones
       <Card>
         <CardHeader title="Existing Cyclone Records" />
         <CardContent>
+          <div className="flex items-center gap-3 mb-3">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <input
+                type="search"
+                aria-label="Search cyclone records"
+                value={recordSearch}
+                onChange={(e) => setRecordSearch(e.target.value)}
+                placeholder="Name, year or ocean…"
+                className="w-full pl-8 pr-3 py-2 rounded-lg bg-navy-950 border border-slate-700 text-slate-100 text-xs focus:outline-none focus:border-cyan-400"
+              />
+            </div>
+            <span className="text-xs text-slate-400" role="status">
+              {foundStorms.length} storm{foundStorms.length === 1 ? '' : 's'}
+            </span>
+          </div>
           <div className="space-y-2 max-h-72 overflow-y-auto">
-            {cyclones.slice(0, 25).map((c) => (
+            {foundStorms.map((c) => (
               <div key={c.id} className="flex items-center justify-between p-2.5 rounded-lg bg-navy-950 border border-slate-800 text-xs">
                 <div>
                   <span className="font-semibold text-slate-100">{c.name}</span>
-                  <span className="text-slate-400 ml-2">({c.code}) · {c.basin}</span>
+                  <span className="text-slate-400 ml-2">({c.code}) · {c.basin} · {lastDay(c.lastSeen)}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => { setEditingId(c.id); setExternalId(c.code); setName(c.name); setBasin(c.basin); }}
+                    onClick={() => { setEditingId(c.id); setExternalId(c.code ?? ''); setName(c.name); setBasin(c.basin); }}
                     className="p-1 text-slate-400 hover:text-cyan-400"
-                    title="Edit"
+                    title="Edit" aria-label={`Edit ${c.name}`}
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleDeleteCyclone(c.id)}
+                    onClick={() => handleDeleteCyclone(c.id, `${c.name} (${c.basin}, ${lastDay(c.lastSeen)})`)}
                     className="p-1 text-slate-400 hover:text-red-400"
-                    title="Delete"
+                    title="Delete" aria-label={`Delete ${c.name}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

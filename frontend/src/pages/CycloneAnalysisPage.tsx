@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Cyclone } from '../types/cyclone';
 import { PredictionRun } from '../types/prediction';
 import { CycloneAnalysisCharts } from '../components/charts/CycloneAnalysisCharts';
+import { StormPicker } from '../components/ui/StormPicker';
 import { Card, CardContent, CardHeader } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { cycloneService } from '../services/cycloneService';
@@ -13,14 +14,14 @@ import { theme } from '../config/theme';
 interface CycloneAnalysisPageProps {
   cyclones: Cyclone[];
   selectedCyclone: Cyclone | null;
-  onSelectCyclone: (c: Cyclone) => void;
+  onOpenStorm: (id: string) => Promise<void>;
   prediction: PredictionRun | null;
 }
 
 export const CycloneAnalysisPage: React.FC<CycloneAnalysisPageProps> = ({
   cyclones,
   selectedCyclone,
-  onSelectCyclone,
+  onOpenStorm,
   prediction,
 }) => {
   const [overview, setOverview] = useState<Awaited<ReturnType<typeof cycloneService.getAnalyticsOverview>> | null>(null);
@@ -70,20 +71,13 @@ export const CycloneAnalysisPage: React.FC<CycloneAnalysisPageProps> = ({
 
         <div className="flex items-center gap-2">
           <span className="text-xs text-slate-400">Analysis Target:</span>
-          <select
-            value={selectedCyclone?.id || ''}
-            onChange={(e) => {
-              const target = cyclones.find((c) => c.id === e.target.value);
-              if (target) onSelectCyclone(target);
-            }}
-            className="bg-navy-900 border border-slate-700 text-cyan-300 font-semibold rounded-lg px-3 py-1.5 text-xs outline-none"
-          >
-            {cyclones.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.code || c.id})
-              </option>
-            ))}
-          </select>
+          <StormPicker
+            label="Analysis target"
+            value={selectedCyclone?.id ?? ''}
+            name={selectedCyclone?.name}
+            onPick={onOpenStorm}
+            className="w-64"
+          />
         </div>
       </div>
 
