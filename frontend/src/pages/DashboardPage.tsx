@@ -3,6 +3,7 @@ import { Cyclone, CycloneSummaryStats } from '../types/cyclone';
 import { PredictionRun, PredictionUpdateDelta } from '../types/prediction';
 import { SummaryCards } from '../components/dashboard/SummaryCards';
 import { CycloneMap } from '../components/maps/CycloneMap';
+import { MapCaption } from '../components/maps/MapCaption';
 import { SatelliteFeedPanel } from '../components/dashboard/SatelliteFeedPanel';
 import { SelectedCycloneDetails } from '../components/dashboard/SelectedCycloneDetails';
 import { PredictionOverview } from '../components/dashboard/PredictionOverview';
@@ -57,6 +58,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               showHistoricalTrack={true}
             />
           </div>
+          <MapCaption />
         </div>
 
         {/* Selected Cyclone Details Panel: 4 Cols */}
