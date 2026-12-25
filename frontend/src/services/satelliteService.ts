@@ -11,6 +11,9 @@ export interface SatelliteImage {
     predicted_t_number: string;
     confidence_score: number;
     model_version: string;
+    storm_wind_kts?: number | null;
+    strength_group?: string | null;
+    group_confidence?: number | null;
   } | null;
 }
 

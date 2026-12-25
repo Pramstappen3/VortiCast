@@ -5,7 +5,12 @@ import base64
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
-from app.services.live_classifier import get_infrared_classifier, get_live_classifier
+from app.services.live_classifier import (
+    INFRARED_NAME,
+    INFRARED_VERSION,
+    get_infrared_classifier,
+    get_live_classifier,
+)
 from app.services.satellite_classifier import (
     SatelliteModelUnavailableError,
     get_satellite_classifier,
@@ -40,6 +45,9 @@ class SatelliteClassifyResponse(BaseModel):
     model_name: str
     model_version: str
     estimated_wind_kts: float | None = Field(default=None, description="From this image alone, without earlier ones.")
+    storm_wind_kts: float | None = Field(default=None, description="Averaged with the storm's earlier images.")
+    strength_group: str | None = None
+    group_confidence: float | None = None
 
 
 @router.post(
@@ -63,7 +71,6 @@ def classify_satellite_image(request: SatelliteClassifyRequest) -> SatelliteClas
         ) from exc
 
     try:
-        wind = None
         live, infrared = get_live_classifier(), get_infrared_classifier()
         if request.live_feed_latitude is not None and request.infrared_base64 and infrared.available:
             try:
@@ -71,8 +78,13 @@ def classify_satellite_image(request: SatelliteClassifyRequest) -> SatelliteClas
             except ValueError as exc:
                 raise ValueError("Invalid base64 infrared image.") from exc
             earlier = [(e.hours_ago, e.wind_kts) for e in request.earlier_winds]
-            *result, wind = infrared.predict(raw, heat, request.live_feed_latitude, earlier)
-        elif request.live_feed_latitude is not None and live.available:
+            r = infrared.predict(raw, heat, request.live_feed_latitude, earlier)
+            return SatelliteClassifyResponse(
+                predicted_t_number=r.t_number, confidence_score=r.confidence, model_name=INFRARED_NAME,
+                model_version=INFRARED_VERSION, estimated_wind_kts=r.image_wind, storm_wind_kts=r.storm_wind,
+                strength_group=r.group, group_confidence=r.group_confidence,
+            )
+        if request.live_feed_latitude is not None and live.available:
             result = live.predict(raw, request.live_feed_latitude)
         else:
             result = get_satellite_classifier().predict(raw)
@@ -82,7 +94,6 @@ def classify_satellite_image(request: SatelliteClassifyRequest) -> SatelliteClas
             confidence_score=confidence,
             model_name=model_name,
             model_version=model_version,
-            estimated_wind_kts=wind,
         )
     except SatelliteModelUnavailableError as exc:
         raise HTTPException(

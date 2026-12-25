@@ -40,6 +40,16 @@ public class SatelliteAnalysisRecord {
     @Column(name = "estimated_wind_kts")
     private Double estimatedWindKts;
 
+    /** With the storm's earlier passes. The T-number and the strength group follow from it. */
+    @Column(name = "storm_wind_kts")
+    private Double stormWindKts;
+
+    @Column(name = "strength_group", length = 32)
+    private String strengthGroup;
+
+    @Column(name = "group_confidence")
+    private Double groupConfidence;
+
     @Column(name = "model_name", length = 64)
     private String modelName;
 
@@ -77,6 +87,12 @@ public class SatelliteAnalysisRecord {
     public void setConfidenceScore(Double confidenceScore) { this.confidenceScore = confidenceScore; }
     public Double getEstimatedWindKts() { return estimatedWindKts; }
     public void setEstimatedWindKts(Double estimatedWindKts) { this.estimatedWindKts = estimatedWindKts; }
+    public Double getStormWindKts() { return stormWindKts; }
+    public void setStormWindKts(Double stormWindKts) { this.stormWindKts = stormWindKts; }
+    public String getStrengthGroup() { return strengthGroup; }
+    public void setStrengthGroup(String strengthGroup) { this.strengthGroup = strengthGroup; }
+    public Double getGroupConfidence() { return groupConfidence; }
+    public void setGroupConfidence(Double groupConfidence) { this.groupConfidence = groupConfidence; }
     public String getModelName() { return modelName; }
     public void setModelName(String modelName) { this.modelName = modelName; }
     public String getModelVersion() { return modelVersion; }

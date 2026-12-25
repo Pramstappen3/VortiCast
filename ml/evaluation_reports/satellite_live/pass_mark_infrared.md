@@ -93,3 +93,37 @@ once on 2026-12-25 (`test_history.json`), the third time that a live model is sc
 | Mean wind error | 6.7 kt | **5.9 kt** |
 
 **It passes.** 95% intervals over storms: class distance -0.074 to -0.037, macro F1 +0.020 to +0.081. T2 is still the weakest class (0.40).
+
+# Next round: the storm as a series, with night passes (written on 2026-12-25, before any test)
+
+**Idea.** A small gradient-boosted model reads the estimates of the storm's passes in the last 72 hours: the image itself, earlier day
+passes, infrared images from the nights between (the same two networks with the colour half left black), the trend, place and season. It
+predicts how far the average of the last 36 hours is from the recorded wind. No recorded wind is an input. It learns from estimates made by
+three networks that each left out a third of the storms.
+
+**Second result: strength groups.** Next to the eight classes, the wind now gives one of four groups with the usual limits: below storm
+strength (under 34 kt), storm (34 to 63), hurricane (64 to 95), major hurricane (96 and more). This is an easier task. Its scores are never
+compared with those of the eight classes.
+
+**On the 1,551 validation images** (trained on storms before 2024): macro F1 of the classes 0.691 to 0.703, which is not certain, wind error
+6.3 to 5.5 kt, macro F1 of the groups 0.788 to 0.822. Other tree settings gave the same, and class limits tuned on older storms made it worse,
+so neither is used.
+
+**Pass mark.** One test on the 3,714 test images against the served average: lower mean wind error with a 95% interval over storms that
+excludes zero, and macro F1 not lower for the classes nor for the groups. It is the fourth time that a live model is scored on these storms.
+
+## Outcome of the storm series
+
+Scored once on 2026-12-25 (`test_series.json`), the fourth time that a live model is scored on these 3,714 images.
+
+| On the same images | Served (average) | Storm series with nights |
+|---|---:|---:|
+| Macro F1, eight classes | 0.639 | 0.638 |
+| Macro F1, four groups | 0.803 | 0.805 |
+| Mean wind error | 5.91 kt | 5.65 kt (95% interval of the change -0.55 to +0.04) |
+
+**It does not pass** and is not used. The gains on the validation images did not carry over to the storms after October 2025.
+
+The four groups of the **served** model are used in the app. Its macro F1 for them is 0.803 (95% interval 0.776 to 0.826), exactly right 78.6%
+(`test_groups.json`). It was not changed or tuned for the groups. The stated confidence fits: 95% stated is 96% right, 75% is 72%, but
+below 60% it is too high (55% stated, 47% right).

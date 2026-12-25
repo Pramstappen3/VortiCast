@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Satellite } from 'lucide-react';
 import { Cyclone } from '../../types/cyclone';
 import { getSatelliteImages, SatelliteImage, satelliteImageUrl } from '../../services/satelliteService';
-import { formatIsoDate } from '../../utils/formatters';
+import { formatIsoDate, formatWindSpeed } from '../../utils/formatters';
 import { Badge } from '../ui/Badge';
 import { Card, CardContent, CardHeader } from '../ui/Card';
 
@@ -66,6 +66,15 @@ export const SatelliteFeedPanel: React.FC<{ cyclone: Cyclone | null }> = ({ cycl
                     className="w-full aspect-square object-cover"
                   />
                   <figcaption className="p-2 text-[11px] text-slate-400 space-y-0.5">
+                    {done && analysis.strength_group && (
+                      <div className="pb-1">
+                        <div className="text-sm font-bold text-slate-100">{analysis.strength_group}</div>
+                        <div>
+                          {Math.round((analysis.group_confidence ?? 0) * 100)}% confidence, about{' '}
+                          {formatWindSpeed(Math.round(Math.max(0, analysis.storm_wind_kts ?? 0)))}
+                        </div>
+                      </div>
+                    )}
                     <div className="flex items-baseline justify-between">
                       <span className="text-base font-bold text-cyan-300">{done ? analysis.predicted_t_number : '—'}</span>
                       <span>{done ? `${Math.round(analysis.confidence_score * 100)}% confidence` : 'Not analysed'}</span>
@@ -81,9 +90,9 @@ export const SatelliteFeedPanel: React.FC<{ cyclone: Cyclone | null }> = ({ cycl
           </div>
         )}
         <p className="mt-3 text-[11px] text-slate-500">
-          Each satellite passes over a storm about once a day in daylight, so expect up to three new images a day. On
-          3,714 test images like these, the model was exactly right on 64% and within one class on 97%. It is not a
-          substitute for official intensity estimates.
+          Each satellite passes over a storm about once a day in daylight, so expect up to five new images a day. On
+          3,714 test images like these, the strength group was right on 79%. The finer T-number was exactly right on 64%
+          and within one class on 97%. It is not a substitute for official intensity estimates.
         </p>
       </CardContent>
     </Card>
