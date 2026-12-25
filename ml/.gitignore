@@ -105,3 +105,6 @@ datasets/processed/f1_cache/
 saved_models/efficientnet_b0/
 evaluation_reports/efficientnet_b0/
 
+datasets/processed/gfs_storms/
+datasets/processed/satellite_live/
+datasets/processed/ecmwf_storms/

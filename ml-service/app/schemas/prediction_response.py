@@ -24,6 +24,14 @@ class FactorContribution(BaseModel):
     longitude_deg: float
 
 
+class ForecastRanges(BaseModel):
+    """About 7 of 10 real outcomes lie within these distances of the forecast, measured on held-out storms."""
+
+    track_km: float
+    wind_kts: float
+    weather_model_used: bool
+
+
 class PredictionResponse(BaseModel):
     """Response payload returned by ML inference."""
 
@@ -44,4 +52,4 @@ class PredictionResponse(BaseModel):
         default_factory=list,
         description="Factors computed from default values because an observation was missing",
     )
-
+    forecast_ranges: ForecastRanges | None = Field(default=None, description="70% error ranges (v3 models only)")

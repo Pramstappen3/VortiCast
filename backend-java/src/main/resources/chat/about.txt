@@ -1,8 +1,10 @@
 ABOUT VORTICAST
-- Forecasts: ridge regression on the last two observations, giving position and wind 24 hours ahead. No sea temperature or wind shear is used.
-- Track accuracy on held-out storms: mean error 181 km at 24 h (6,211 forecasts), against 196 km for simply continuing the storm's last motion.
-- Wind accuracy on held-out storms: mean error 11.3 knots (3,211 forecasts), against 12.6 knots for assuming no change. Rapid strengthening is almost never predicted.
-- Satellite classifier (experimental): an average of three EfficientNet-B0 networks chooses one of eight T-number classes. On 177 test photos: 45.8% exactly right, 87.0% within one class, macro F1 0.406.
+- Forecasts: XGBoost models give position and wind 24 hours ahead. They combine the storm's last 24 hours with three weather models: GFS from NOAA, and AIFS and IFS from ECMWF. Before January 2024 only GFS is used, and before March 2021 or offline only the storm's past.
+- Track accuracy on 124 held-out storms: mean error 69 km at 24 h (6,437 forecasts), against 79 km for the best single weather model (AIFS), 98 km for GFS, 181 km for the earlier version 2 and 198 km for simply continuing the storm's last motion. With GFS only: 86 km. Without weather models: 166 km.
+- Wind accuracy on held-out storms: mean error 7.3 knots (3,195 forecasts), against 11.3 knots for version 2 and 12.7 knots for assuming no change. The strengthen/hold/weaken label is right 72% of the time.
+- Ranges: each forecast has a 70% range for position and wind. On held-out storms 68% of positions and 70% of winds were inside it.
+- Satellite classifier for live NASA images (experimental): an average of two ConvNeXt-Tiny networks trained on 14,096 NASA images. On 3,714 images of storms it had not seen: 54% exactly right, 91% within one class, macro F1 0.48.
+- Satellite classifier for uploaded photos (experimental): an average of three EfficientNet-B0 networks chooses one of eight T-number classes. On 177 test photos: 45.8% exactly right, 87.0% within one class, macro F1 0.406.
 - Data: best tracks from NOAA IBTrACS, recent positions from a live feed, satellite pictures from NASA GIBS. Winds are in knots; agencies average them over 1 or 10 minutes.
 - T-number (Dvorak technique): storm strength judged from cloud patterns in satellite pictures. Typical winds: T2 30 knots, T3 45, T4 65, T5 90, T6 115, T7 140, T8 170.
 - Pages: Overview (map and forecast), Cyclones (all storms), Track Prediction, Cyclone Analysis (compare storms), Env Analytics, Historical Data, Model Performance, Prediction Updates (why forecasts changed).

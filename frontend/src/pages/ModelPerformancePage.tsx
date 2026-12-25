@@ -291,7 +291,7 @@ export const ModelPerformancePage: React.FC = () => {
             </table>
           ) : (
             <div className="py-4 text-center text-xs text-slate-400">
-              No training runs registered yet. Production is pinned to v2.0.0.
+              No training runs registered yet. Production is pinned to v3.1.0.
             </div>
           )}
         </CardContent>
@@ -301,7 +301,7 @@ export const ModelPerformancePage: React.FC = () => {
       <Card>
         <CardHeader
           title="Model Lifecycle & Artifact Integrity"
-          subtitle="Controlled promotion states (trained models are never auto-deployed; production default is v2.0.0)"
+          subtitle="Controlled promotion states (trained models are never auto-deployed; production default is v3.1.0)"
         />
         <CardContent className="overflow-x-auto">
           {lifecycleRecords.length > 0 ? (

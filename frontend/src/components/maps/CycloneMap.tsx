@@ -659,7 +659,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
                     <span className="font-mono text-slate-300">{formatPressure(fp.centralPressureHpa)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Average error:</span>
+                    <span className="text-slate-400">{fp.isRange ? '70% range:' : 'Average error:'}</span>
                     <span className="font-mono text-slate-400">{formatTrackError(fp.uncertaintyRadiusKm)}</span>
                   </div>
                   <p className="text-[10px] text-slate-500 pt-1 border-t border-slate-800">

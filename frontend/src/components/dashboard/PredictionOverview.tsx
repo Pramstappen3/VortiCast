@@ -99,7 +99,7 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
         icon={<Compass className="h-5 w-5 text-cyan-400" />}
         action={
           <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-400 hidden sm:inline">Average track error:</span>
+            <span className="text-xs text-slate-400 hidden sm:inline">{prediction.points[0].isRange ? '70% track range:' : 'Average track error:'}</span>
             <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-cyan-950/80 text-cyan-300 border border-cyan-800">
               {formatTrackError(prediction.points[0].uncertaintyRadiusKm)}
             </span>
@@ -266,7 +266,9 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
                         {pt.intensityCategory}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 font-bold text-slate-100">{formatWindSpeed(pt.windSpeedKnots)}</td>
+                    <td className="py-2.5 px-3 font-bold text-slate-100">{formatWindSpeed(pt.windSpeedKnots)}
+                      {pt.windRangeKnots !== undefined && <span className="font-normal text-slate-400"> ±{formatWindSpeed(pt.windRangeKnots)}</span>}
+                    </td>
                     <td className="py-2.5 px-3 text-slate-300">{formatPressure(pt.centralPressureHpa)}</td>
                     <td className="py-2.5 px-3 text-right text-cyan-400 font-semibold">
                       {formatTrackError(pt.uncertaintyRadiusKm)}

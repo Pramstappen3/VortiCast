@@ -106,7 +106,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onCloseMobile }) => {
               <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-500"></span>
             </span>
             <div className="text-xs">
-              <p className="font-medium text-slate-200">Ridge regression models</p>
+              <p className="font-medium text-slate-200">XGBoost + 3 weather models</p>
               <p className="text-[11px] text-slate-500">24h track and wind forecasts</p>
             </div>
           </div>

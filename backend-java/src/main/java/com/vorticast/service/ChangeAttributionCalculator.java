@@ -10,20 +10,23 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeSet;
 
 /**
  * Splits the change between two forecasts across model factors.
  *
- * <p>The models are linear, so the difference between a factor's contributions to each forecast is
- * exactly its share of the change. This only holds when the same model produced both forecasts.
+ * <p>Each forecast is stored as a sum of one contribution per factor (exact terms of the linear v1 and v2 models,
+ * TreeSHAP values of v3), so the difference between a factor's two contributions is its share of the change.
+ * This only holds when the same model produced both forecasts.
  */
 final class ChangeAttributionCalculator {
 
-    static final String METHOD = "LINEAR_MODEL_CONTRIBUTION_DIFFERENCE";
+    static final String METHOD = "MODEL_CONTRIBUTION_DIFFERENCE";
 
     private static final double KM_PER_DEGREE = Math.toRadians(1.0) * 6371.0;
 
+    private static final Set<String> OPTIONAL = Set.of("own_history", "weather");
     private static final Map<String, String> LABELS = new LinkedHashMap<>();
 
     static {
@@ -34,6 +37,9 @@ final class ChangeAttributionCalculator {
         LABELS.put("position", "Storm position");
         LABELS.put("movement", "Storm movement");
         LABELS.put("season", "Time of year");
+        // Only the v3 models have these
+        LABELS.put("own_history", "Forecast from the storm's own past");
+        LABELS.put("weather", "Weather forecasts (NOAA and ECMWF)");
     }
 
     private ChangeAttributionCalculator() {}
@@ -54,6 +60,9 @@ final class ChangeAttributionCalculator {
         double attributed = 0.0;
         for (Map.Entry<String, String> entry : LABELS.entrySet()) {
             String factor = entry.getKey();
+            if (OPTIONAL.contains(factor) && !currentParts.containsKey(factor) && !previousParts.containsKey(factor)) {
+                continue;
+            }
             Double windNow = value(currentParts, factor, "wind_kts");
             Double windBefore = value(previousParts, factor, "wind_kts");
             Double latNow = value(currentParts, factor, "latitude_deg");

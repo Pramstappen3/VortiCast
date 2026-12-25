@@ -5,6 +5,7 @@ import base64
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
+from app.services.live_classifier import get_live_classifier
 from app.services.satellite_classifier import (
     SatelliteModelUnavailableError,
     get_satellite_classifier,
@@ -16,6 +17,10 @@ router = APIRouter()
 class SatelliteClassifyRequest(BaseModel):
     image_base64: str = Field(..., min_length=1)
     filename: str = Field(default="upload.png")
+    live_feed_latitude: float | None = Field(
+        default=None, ge=-90, le=90,
+        description="Latitude of the storm, only for images made by the live feed. They get their own model.",
+    )
 
 
 class SatelliteClassifyResponse(BaseModel):
@@ -46,7 +51,12 @@ def classify_satellite_image(request: SatelliteClassifyRequest) -> SatelliteClas
         ) from exc
 
     try:
-        t_number, confidence, model_name, model_version = get_satellite_classifier().predict(raw)
+        live = get_live_classifier()
+        if request.live_feed_latitude is not None and live.available:
+            result = live.predict(raw, request.live_feed_latitude)
+        else:
+            result = get_satellite_classifier().predict(raw)
+        t_number, confidence, model_name, model_version = result
         return SatelliteClassifyResponse(
             predicted_t_number=t_number,
             confidence_score=confidence,

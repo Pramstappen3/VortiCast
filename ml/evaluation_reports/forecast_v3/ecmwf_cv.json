@@ -1,0 +1,35 @@
+{
+  "forecasts": 4452,
+  "storms": 191,
+  "from": "2024-01-16 00:00:00+00:00",
+  "track_km": {
+    "v3": 86.0,
+    "gfs alone": [
+      98.7,
+      4452
+    ],
+    "aifs alone": [
+      88.2,
+      3733
+    ],
+    "ifs alone": [
+      96.5,
+      3911
+    ],
+    "mean of the three": 78.8,
+    "mean of the three and v3": 77.4,
+    "v3 + ECMWF, trained": 72.4
+  },
+  "track_change_95": [
+    -15.41,
+    -11.88
+  ],
+  "wind_kt": {
+    "v3": 6.75,
+    "v3 + ECMWF, trained": 6.59
+  },
+  "wind_change_95": [
+    -0.26,
+    -0.06
+  ]
+}

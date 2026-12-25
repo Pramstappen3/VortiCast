@@ -1,0 +1,101 @@
+{
+  "storms": 123,
+  "forecasts": 6437,
+  "with_gfs": 6437,
+  "wind_forecasts": 3195,
+  "same_km": {
+    "mean": 198.08,
+    "median": 162.71,
+    "p90": 380.86,
+    "mean_6_hourly": 203.42
+  },
+  "v2_km": {
+    "mean": 181.17,
+    "median": 149.76,
+    "p90": 342.03,
+    "mean_6_hourly": 181.76
+  },
+  "history_km": {
+    "mean": 166.31,
+    "median": 136.73,
+    "p90": 315.23,
+    "mean_6_hourly": 169.41
+  },
+  "gfs_alone_km": {
+    "mean": 98.25,
+    "median": 73.81,
+    "p90": 190.25,
+    "mean_6_hourly": 96.38
+  },
+  "v3_km": {
+    "mean": 85.92,
+    "median": 68.61,
+    "p90": 162.32,
+    "mean_6_hourly": 85.2
+  },
+  "v3_minus_v2_km_95": [
+    -105.33,
+    -85.55
+  ],
+  "history_minus_v2_km_95": [
+    -18.59,
+    -11.37
+  ],
+  "same_kt": {
+    "mean": 12.68,
+    "median": 10.0,
+    "p90": 30.0,
+    "mean_6_hourly": 12.65
+  },
+  "v2_kt": {
+    "mean": 11.29,
+    "median": 7.9,
+    "p90": 25.3,
+    "mean_6_hourly": 11.24
+  },
+  "history_kt": {
+    "mean": 9.3,
+    "median": 6.3,
+    "p90": 21.76,
+    "mean_6_hourly": 9.24
+  },
+  "v3_kt": {
+    "mean": 7.75,
+    "median": 5.19,
+    "p90": 17.82,
+    "mean_6_hourly": 7.68
+  },
+  "v3_minus_v2_kt_95": [
+    -4.02,
+    -3.09
+  ],
+  "history_minus_v2_kt_95": [
+    -2.42,
+    -1.56
+  ],
+  "v3_minus_gfs_alone_km_95": [
+    -15.64,
+    -9.4
+  ],
+  "storms_where_v3_track_is_better": 117,
+  "track_share_inside_range": {
+    "0.5": 0.468,
+    "0.7": 0.679,
+    "0.9": 0.891
+  },
+  "track_70_range": {
+    "smallest_tenth": 65.5,
+    "median": 93.30000305175781,
+    "largest_tenth": 127.8
+  },
+  "wind_share_inside_range": {
+    "0.5": 0.47,
+    "0.7": 0.664,
+    "0.9": 0.869
+  },
+  "wind_70_range": {
+    "smallest_tenth": 5.2,
+    "median": 7.599999904632568,
+    "largest_tenth": 12.2
+  }
+}

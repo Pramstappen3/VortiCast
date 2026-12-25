@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface ObservationRepository extends JpaRepository<Observation, Integer> {
     List<Observation> findByStormIdOrderByTimestampUtcAsc(Integer stormId);
+    Optional<Observation> findFirstByStormIdOrderByTimestampUtcDesc(Integer stormId);
     long countByStormId(Integer stormId);
 
     @Query("SELECT new com.vorticast.repository.StormPeak(o.storm.id, MAX(o.windSpeedKts), MIN(o.centralPressureMb)) "

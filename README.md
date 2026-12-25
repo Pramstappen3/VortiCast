@@ -20,10 +20,10 @@
 ### Core Capabilities
 - **Historical Cyclone Ingestion:** Robust CSV parsing supporting NOAA IBTrACS formats, schema validation, coordinate sanity checks, and duplicate handling.
 - **Track & Intensity Analytics:** Cumulative track distance, translation speed, forward bearings, intensity trends, and duration statistics.
-- **Experimental ML Forecasting:** Supervised baseline models (Ridge regression predicting position and wind-speed changes), in two versions (v1.0.0 and v2.0.0).
+- **Experimental ML Forecasting:** XGBoost models (v3.1.0) that combine a storm's past track with the weather forecasts of NOAA (GFS) and ECMWF (AIFS and IFS). Two earlier Ridge regression versions (v1.0.0 and v2.0.0) can still be selected.
 - **Immutable Forecast Versioning:** Every prediction is versioned with issuance timestamps, forecast horizon, and input observation snapshot provenance.
 - **Explainable Forecast Differences:** Quantifies track shifts (in kilometers via great-circle geodesic calculation), wind speed differences, changed input features, and version updates between successive forecast runs, coupled with honest scientific limitations to prevent unsupported causal claims.
-- **Experimental Satellite Classification:** EfficientNetB0 T-number classification of uploaded satellite images, with admin-only upload and analysis history. Not validated for operational use (see Section 6).
+- **Experimental Satellite Classification:** T-number classification of the live feed's NASA images (ConvNeXt-Tiny) and of uploaded satellite images (EfficientNetB0), with admin-only upload and analysis history. Not validated for operational use (see Section 6).
 - **Admin-Only Management:** Administrators sign in to manage cyclones and satellite imagery. Public users can view data without signing in.
 
 ---
@@ -242,21 +242,58 @@ Each position gets the newest daily value from before its time. When the data wa
 
 ## 6. Training & Evaluating Models
 
-### Baseline Track & Intensity Models
-Two versions exist. The ML service serves v2.0.0 unless `VORTICAST_MODEL_VERSION=1.0.0` is set. Both were evaluated on the same 124 held-out storms at a 24-hour horizon:
+### Track & Intensity Models
+The ML service serves v3.1.0 unless `VORTICAST_MODEL_VERSION` is set to `2.0.0` or `1.0.0`. Mean errors of 24-hour forecasts on the same 124 held-out storms (3 October 2025 to 20 November 2026):
+
+| Model | Track | Wind |
+| :--- | ---: | ---: |
+| Keep moving the same way / no change of wind | 198 km | 12.7 kt |
+| v2.0.0 (Ridge, as served) | 181 km | 11.3 kt |
+| v3.1.0 without weather models | 166 km | 9.3 kt |
+| GFS alone (NOAA) | 98 km | - |
+| IFS alone (ECMWF) | 92 km | - |
+| v3.1.0 with GFS only | 86 km | 7.7 kt |
+| AIFS alone (ECMWF) | 79 km | - |
+| **v3.1.0 (default)** | **69 km** | **7.3 kt** |
+
+**How it works.** XGBoost models learn from the storm's last 24 hours (IBTrACS, 4,000+ storms since 1980), from winds, pressure and humidity around it in NOAA's [GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) (473 storms since March 2021), and from how [ECMWF's open forecasts](https://www.ecmwf.int/en/forecasts/datasets/open-data) AIFS and IFS move the storm (191 storms since January 2024, CC BY 4.0). Most of the skill comes from these weather models: v3.1.0 combines and corrects them. A forecast only uses runs that were already published at that time.
+
+**Without some of the data.** The ML service downloads the weather data for each forecast, which takes a few seconds. The model name on the page says what was used: `MultiWeather`, `GfsCorrected` (storms before 2024, or ECMWF not reachable) or `HistoryOnly` (before March 2021, or no internet).
+
+**Error ranges.** Each forecast has its own 70% range for position and wind. On the held-out storms they contained 68% of the positions and 70% of the winds.
+
+Rules set beforehand and full results: `ml/evaluation_reports/forecast_v3/`. The test storms were scored twice, once with GFS only and once with all weather models. To train and test:
+```bash
+cd ml
+CSV=data/processed/ibtracs_since1980_clean.csv; GFS=datasets/processed/gfs_storms; EC=datasets/processed/ecmwf_storms
+python -m src.preprocessing.ibtracs_cleaner --input data/raw/ibtracs.since1980.list.v04r01.csv --output $CSV
+python -m src.training.forecast_v3.download_gfs $CSV $GFS      # 2 GB, 20 minutes
+python -m src.training.forecast_v3.download_ecmwf $CSV $EC     # 15 minutes
+python -m src.training.forecast_v3.download_gfs $CSV $GFS --off-hours --from 2025-10-03
+python -m src.training.forecast_v3.download_ecmwf $CSV $EC --off-hours --from 2025-10-03
+python -m src.training.forecast_v3.train $CSV $GFS saved_models/forecast_v3.joblib
+python -m src.training.forecast_v3.train_final $CSV $GFS $EC saved_models/forecast_v3.joblib saved_models/forecast_v3_1.joblib
+python -m src.evaluation.forecast_v31_test $CSV $GFS $EC saved_models/forecast_v3_1.joblib saved_models evaluation_reports/forecast_v3/test_v31.json 7
+```
+After training, update the v3.1.0 SHA-256 value in `ml-service/app/core/config.py`.
+
+#### Earlier versions
+Measured on the same 124 storms:
 
 | Version | Mean track error | Wind MAE |
 | :--- | ---: | ---: |
 | v1.0.0 | 353.93 km | 39.46 kt |
-| v2.0.0 (default) | 180.68 km | 12.78 kt |
+| v2.0.0 | 180.68 km | 12.78 kt |
 | v2.0.0 as served, with gaps filled | 180.6 km | 11.41 kt |
 
 IBTrACS often has no wind or pressure on every second row. When serving forecasts, the ML service fills gaps in the last two rows from readings within 24 hours (`ml-service/app/ml/gap_filling.py`). The training and evaluation scripts do not, so they reproduce the first two rows. When the latest wind is missing, gap filling cuts wind MAE from 24.0 to 10.8 kt (73 held-out samples).
 
-These rows were measured on data cleaned before US readings were recovered, and v2.0.0 was trained on that data. With recovered readings as input, the same v2.0.0 model has a wind MAE of 11.42 kt against official winds (1,286 samples). Against recovered winds it is 11.19 kt, down from 25.92 kt (1,817 samples). Track error is 181.0 km on the same forecasts. A retrained model was not clearly better (-0.12 kt, 95% range -0.25 to +0.03), so v2.0.0 is still served. Rerunning the training or evaluation scripts on newly cleaned data will give different numbers from this table.
+These rows were measured on data cleaned before US readings were recovered, and v2.0.0 was trained on that data. With recovered readings as input, the same v2.0.0 model has a wind MAE of 11.42 kt against official winds (1,286 samples). Against recovered winds it is 11.19 kt, down from 25.92 kt (1,817 samples). Track error is 181.0 km on the same forecasts. A retrained model was not clearly better (-0.12 kt, 95% range -0.25 to +0.03), so v2.0.0 was kept. Rerunning the training or evaluation scripts on newly cleaned data will give different numbers from this table.
 
 ### Strengthen/Hold/Weaken Label — Experimental
-The label on the forecast panel compares the 24-hour wind forecast with the current wind. It needs no model of its own. A forecast change of 6 kt or more gives "Strengthen" or "Weaken", a cut-off chosen on the validation storms. The label counts as right when the wind really changed by at least 10 kt that way, or by less than 10 kt for "Hold".
+The label on the forecast panel compares the 24-hour wind forecast with the current wind. It needs no model of its own. With v3, a forecast change of 7 kt or more gives "Strengthen" or "Weaken". On 3,195 forecasts of the held-out storms it was right 72% of the time (macro F1 0.73) and pointed the wrong way in 1.1%.
+
+The rest of this section is about v2, where a forecast change of 6 kt or more gave "Strengthen" or "Weaken", a cut-off chosen on the validation storms. The label counts as right when the wind really changed by at least 10 kt that way, or by less than 10 kt for "Hold".
 
 On 3,137 forecasts from 122 held-out storms:
 
@@ -268,7 +305,7 @@ On 3,137 forecasts from 122 held-out storms:
 
 "Strengthen" was right 43% of the time, "Hold" 52% and "Weaken" 68%. The label narrowly missed the pass mark set before the test: its macro F1 gain over "the last 24 hours will repeat" has a 95% range of -0.002 to +0.073, which includes zero. Reproduce this with `python ml/src/evaluation/intensity_trend.py --test`; the full results are in `ml/evaluation_reports/intensity_trend/report.json`.
 
-> **24-hour forecasts only.** Both versions ignore the requested horizon, so the API rejects anything other than 24 with `UNSUPPORTED_FORECAST_HORIZON` (400) until a model is trained for other horizons.
+> **24-hour forecasts only.** All versions ignore the requested horizon, so the API rejects anything other than 24 with `UNSUPPORTED_FORECAST_HORIZON` (400) until a model is trained for other horizons.
 
 Train v2 (this overwrites the v2 files in `ml/saved_models/`):
 ```bash
@@ -294,6 +331,16 @@ Reports are written to `ml/evaluation_reports/`.
 - The classifier predicts one of `T1.5` to `T8` from PNG or JPEG satellite images.
 - **Status: experimental.** The app averages three EfficientNetB0 models. On the held-out test split (177 images) they reach 0.46 accuracy, 0.87 within one class and 0.41 macro-F1, against 0.42, 0.85 and 0.37 for the earlier single model. That gain is small enough to be partly luck: it missed the improvement target set before testing (see `ml/README.md`). The T1.5 and T8 classes have very few training images, and the expanded dataset (`ml/datasets/expanded_v1/`) has no independently verified images yet. Treat outputs as unvalidated.
 - The ML service loads the checkpoint set by `SATELLITE_MODEL_PATH`, or averages several separated by commas. Without it, the service reports `SATELLITE_MODEL_NOT_TRAINED` (503). `docker-compose.yml` uses the three files in `ml/saved_models/efficientnet_b0_ensemble/`. To go back to the single model, set `SATELLITE_MODEL_PATH=/app/saved_models/efficientnet_b0_finetuned/efficientnet_b0_best.pt` in the root `.env` and run `docker compose up -d ml-service`.
+
+### Satellite Classifier for Live Images (ConvNeXt-Tiny) — Experimental
+The live feed's NASA images look different from the photos above, so they have their own model: two ConvNeXt-Tiny networks trained on 14,096 NASA GIBS images from 2002 to October 2025, with the class taken from the IBTrACS wind. On 3,714 images of 123 later storms, scored once:
+
+| On the same images | Exactly right | Within one class | Macro F1 |
+| :--- | ---: | ---: | ---: |
+| Model for uploaded photos | 33% | 79% | 0.29 |
+| **Model for live images** | **54%** | **91%** | **0.48** |
+
+These numbers cannot be compared with the 0.41 above, because the images are different. The ML service loads the checkpoints in `SATELLITE_LIVE_MODEL_PATH`, and uses the photo model for all images without them. Rules and results: `ml/evaluation_reports/satellite_live/`.
 
 ### Live Satellite Feed — Experimental
 The `live-feed` container (`ml/src/live/satellite_feed.py`) looks for new data every 30 minutes:
