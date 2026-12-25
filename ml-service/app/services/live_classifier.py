@@ -8,6 +8,7 @@ import logging
 import math
 import os
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -92,22 +93,43 @@ STARTS = (22.0, 26.0, 42.0, 62.0, 93.0, 115.0, 140.4)
 LIMITS = (24.3, 29.7, 44.8, 64.8, 90.2, 115.0, 140.4)
 SPREAD = (6.9, 0.032)  # typical error of the estimated wind: a + b * wind
 HISTORY_HOURS, HISTORY_DECAY = 36.0, 10.0
+GROUPS = ("Below storm strength", "Storm", "Hurricane", "Major hurricane")
+GROUP_LIMITS = (34.0, 64.0, 96.0)
 WIND_MEAN, WIND_STD = 55.0, 30.0
 _MEAN = torch.tensor([0.485, 0.456, 0.406, 0.55, 0.42, 0.52])[:, None, None]
 _STD = torch.tensor([0.229, 0.224, 0.225, 0.28, 0.24, 0.14])[:, None, None]
 
 
-def class_of_wind(wind: float) -> tuple[str, float]:
-    """The class and the chance that the recorded wind lies in it."""
-    index = sum(wind >= start for start in STARTS)
-    spread = SPREAD[0] + SPREAD[1] * wind
+def chance_between(wind: float, limits: tuple[float, ...], index: int) -> float:
+    """Chance that the recorded wind lies between two neighbouring limits, given the estimate."""
+    spread = SPREAD[0] + SPREAD[1] * max(wind, 0.0)
 
     def below(limit: float) -> float:
         return 0.5 * (1 + math.erf((limit - wind) / spread / math.sqrt(2)))
 
-    upper = below(LIMITS[index]) if index < len(LIMITS) else 1.0
-    lower = below(LIMITS[index - 1]) if index else 0.0
-    return T_NUMBER_CLASSES[index], upper - lower
+    return (below(limits[index]) if index < len(limits) else 1.0) - (below(limits[index - 1]) if index else 0.0)
+
+
+def class_of_wind(wind: float) -> tuple[str, float]:
+    """The class and the chance that the recorded wind lies in it."""
+    index = sum(wind >= start for start in STARTS)
+    return T_NUMBER_CLASSES[index], chance_between(wind, LIMITS, index)
+
+
+def group_of_wind(wind: float) -> tuple[str, float]:
+    """The strength group and the chance that the recorded wind lies in it."""
+    index = sum(wind >= limit for limit in GROUP_LIMITS)
+    return GROUPS[index], chance_between(wind, GROUP_LIMITS, index)
+
+
+@dataclass(frozen=True)
+class Reading:
+    t_number: str
+    confidence: float
+    image_wind: float  # from this image alone
+    storm_wind: float  # averaged with the storm's earlier passes
+    group: str
+    group_confidence: float
 
 
 def with_history(wind: float, earlier: list[tuple[float, float]]) -> float:
@@ -130,7 +152,7 @@ class InfraredClassifier(LiveClassifier):
 
     def predict(
         self, image_bytes: bytes, infrared_bytes: bytes, latitude: float, earlier: list[tuple[float, float]] = (),
-    ) -> tuple[str, float, str, str, float]:
+    ) -> Reading:
         try:
             with Image.open(io.BytesIO(image_bytes)) as opened:
                 colour = opened.convert("RGB").resize((TRAINED_PIXELS, TRAINED_PIXELS), Image.Resampling.BOX)
@@ -150,8 +172,8 @@ class InfraredClassifier(LiveClassifier):
             batch = torch.stack([torch.rot90(x, k, (1, 2)) for k in range(4)])
             wind = torch.stack([net(batch)[:, len(T_NUMBER_CLASSES)].mean() for net in nets]).mean()
         estimate = float(wind) * WIND_STD + WIND_MEAN
-        t_number, confidence = class_of_wind(with_history(estimate, earlier))
-        return t_number, confidence, INFRARED_NAME, INFRARED_VERSION, estimate
+        wind = with_history(estimate, earlier)
+        return Reading(*class_of_wind(wind), estimate, wind, *group_of_wind(wind))
 
 
 _live: LiveClassifier | None = None

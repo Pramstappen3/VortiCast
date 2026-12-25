@@ -79,7 +79,10 @@ def test_only_new_or_failed_images_are_sent(monkeypatch):
     live = FakeFeed(FIXES, images)
     live.process_storm(STORM, at(9), at(12))
     # The times differ by minutes from the estimate, and a retry keeps the stored one.
-    assert sorted(live.sent) == [("MODIS_AQUA", at(10, 16, 30)), ("VIIRS_NOAA21", at(10, 16, 21))]
+    assert sorted(live.sent) == [
+        ("MODIS_AQUA", at(10, 16, 30)), ("MODIS_TERRA", at(10, 13, 30)), ("VIIRS_NOAA21", at(10, 16, 21)), ("VIIRS_SNPP", at(10, 16, 30)),
+    ]
+    assert live.sent[0][0] == "MODIS_TERRA"  # oldest first
 
 
 def test_an_image_is_sent_without_infrared_when_that_is_missing(monkeypatch):
@@ -109,7 +112,7 @@ def test_images_with_gaps_are_never_sent_and_old_ones_not_retried(monkeypatch):
     live.process_storm(STORM, at(9), at(10, 20))  # today's image may still fill in
     live.process_storm(STORM, at(9), at(12))
     live.process_storm(STORM, at(9), at(12))
-    assert live.sent == [] and len(calls) == 6
+    assert live.sent == [] and len(calls) == 10
 
 
 @pytest.mark.parametrize(

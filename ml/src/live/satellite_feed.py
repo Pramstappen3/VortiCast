@@ -45,13 +45,17 @@ GIBS_URL = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi"
 SATELLITES = {
     "VIIRS_NOAA20": ("VIIRS_NOAA20_CorrectedReflectance_TrueColor", 13.5, datetime(2018, 1, 5, tzinfo=UTC)),
     "VIIRS_NOAA21": ("VIIRS_NOAA21_CorrectedReflectance_TrueColor", 13.5, datetime(2023, 2, 10, tzinfo=UTC)),
+    "VIIRS_SNPP": ("VIIRS_SNPP_CorrectedReflectance_TrueColor", 13.5, datetime(2015, 11, 24, tzinfo=UTC)),
     "MODIS_AQUA": ("MODIS_Aqua_CorrectedReflectance_TrueColor", 13.5, datetime(2002, 7, 4, tzinfo=UTC)),
+    "MODIS_TERRA": ("MODIS_Terra_CorrectedReflectance_TrueColor", 10.5, datetime(2000, 2, 24, tzinfo=UTC)),
 }
 # Cloud-top temperature of the same passes
 INFRARED = {
     "VIIRS_NOAA20": "VIIRS_NOAA20_Brightness_Temp_BandI5_Day",
     "VIIRS_NOAA21": "VIIRS_NOAA21_Brightness_Temp_BandI5_Day",
+    "VIIRS_SNPP": "VIIRS_SNPP_Brightness_Temp_BandI5_Day",
     "MODIS_AQUA": "MODIS_Aqua_Brightness_Temp_Band31_Day",
+    "MODIS_TERRA": "MODIS_Terra_Brightness_Temp_Band31_Day",
 }
 INFRARED_PIXELS = 206  # the detail of the training images
 HALF_WIDTH = 5.5  # degrees, the middle of the range used for the training images
@@ -263,7 +267,7 @@ class LiveFeed:
             for i in self._get(f"/storms/{storm['id']}/satellite-images")["items"] if i["captured_at_utc"]
         ]
         sent = 0
-        for p in passes_over(fixes, since, now):
+        for p in reversed(passes_over(fixes, since, now)):  # oldest first, because later images use its wind
             # A newer position shifts the estimated pass time by minutes, but it is still the same image.
             same = [(t, done) for source, t, done in stored if source == p.source and abs(t - p.time) < MAX_GAP]
             key = (storm["id"], p.source, p.day)

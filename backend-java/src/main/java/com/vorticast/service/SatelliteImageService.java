@@ -134,6 +134,9 @@ public class SatelliteImageService {
             rec.setPredictedTNumber(mlResp != null ? String.valueOf(mlResp.get("predicted_t_number")) : null);
             rec.setConfidenceScore(mlResp != null && mlResp.get("confidence_score") instanceof Number n ? n.doubleValue() : null);
             rec.setEstimatedWindKts(mlResp != null && mlResp.get("estimated_wind_kts") instanceof Number n ? n.doubleValue() : null);
+            rec.setStormWindKts(mlResp != null && mlResp.get("storm_wind_kts") instanceof Number n ? n.doubleValue() : null);
+            rec.setStrengthGroup(mlResp != null && mlResp.get("strength_group") instanceof String g ? g : null);
+            rec.setGroupConfidence(mlResp != null && mlResp.get("group_confidence") instanceof Number n ? n.doubleValue() : null);
             rec.setModelName(mlResp != null ? String.valueOf(mlResp.get("model_name")) : null);
             rec.setModelVersion(mlResp != null ? String.valueOf(mlResp.get("model_version")) : null);
         } catch (Exception ex) {

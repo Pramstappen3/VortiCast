@@ -1,0 +1,93 @@
+{
+ "images": 14096,
+ "night_images": 35661,
+ "storms": 2345,
+ "spread": [
+  5.02,
+  0.0481
+ ],
+ "average_only": {
+  "macro_f1": 0.568,
+  "f1_per_class": [
+   0.52,
+   0.36,
+   0.61,
+   0.52,
+   0.71,
+   0.67,
+   0.69,
+   0.47
+  ],
+  "accuracy": 0.583,
+  "within_one": 0.954,
+  "distance": 0.463,
+  "wind_mae_kts": 7.06,
+  "groups_macro_f1": 0.781,
+  "groups_f1": [
+   0.83,
+   0.7,
+   0.75,
+   0.85
+  ],
+  "groups_accuracy": 0.774
+ },
+ "series_cv": {
+  "macro_f1": 0.591,
+  "f1_per_class": [
+   0.52,
+   0.35,
+   0.67,
+   0.58,
+   0.75,
+   0.68,
+   0.71,
+   0.47
+  ],
+  "accuracy": 0.624,
+  "within_one": 0.965,
+  "distance": 0.412,
+  "wind_mae_kts": 6.1,
+  "groups_macro_f1": 0.813,
+  "groups_f1": [
+   0.86,
+   0.75,
+   0.78,
+   0.87
+  ],
+  "groups_accuracy": 0.808
+ },
+ "largest_gains": [
+  [
+   330745,
+   "lon"
+  ],
+  [
+   202255,
+   "trend_24"
+  ],
+  [
+   147848,
+   "abs_lat"
+  ],
+  [
+   128874,
+   "night_4_16"
+  ],
+  [
+   124957,
+   "night_8"
+  ],
+  [
+   98287,
+   "day_10"
+  ],
+  [
+   97696,
+   "trend_48"
+  ],
+  [
+   91137,
+   "day_25"
+  ]
+ ]
+}

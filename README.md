@@ -357,17 +357,21 @@ The live feed's NASA images look different from the photos above, so they have t
 | Colour and infrared, one pass | 59% | 97% | 0.59 | 0.59 | 0.61 |
 | **Colour and infrared, with earlier passes (default)** | **64%** | **97%** | **0.64** | **0.65** | **0.64** |
 
-These numbers cannot be compared with the 0.41 above, because the images are different. The test storms were scored three times for live models, once for each of the last three rows. The ML service loads the checkpoints in `SATELLITE_INFRARED_MODEL_PATH`. When an image has no infrared partner it uses the colour-only ones in `SATELLITE_LIVE_MODEL_PATH`, and without those the photo model. Rules and results: `ml/evaluation_reports/satellite_live/`.
+These numbers cannot be compared with the 0.41 above, because the images are different.
+
+**Strength groups.** The same estimated wind also gives one of four groups, which the page shows first: below storm strength (under 34 kt), storm (34 to 63), hurricane (64 to 95) and major hurricane (96 or more). On the same 3,714 images the group is exactly right for 79%, with macro F1 0.80 (95% interval 0.78 to 0.83). Four groups are an easier task than eight classes, so do not compare this with the table above.
+
+The test storms were scored four times for live models: once for each of the last three rows, and once for a model that also read night images. That one missed its pass mark and is not used. The ML service loads the checkpoints in `SATELLITE_INFRARED_MODEL_PATH`. When an image has no infrared partner it uses the colour-only ones in `SATELLITE_LIVE_MODEL_PATH`, and without those the photo model. Rules and results: `ml/evaluation_reports/satellite_live/`.
 
 ### Live Satellite Feed — Experimental
 The `live-feed` container (`ml/src/live/satellite_feed.py`) looks for new data every 30 minutes:
 1. It updates storm positions from the IBTrACS list of active storms.
 2. For storms with a position in the last 5 days, it requests a new 24-hour forecast when the newest position has a measured wind and no forecast yet.
 3. For the same storms, it adds the sea surface temperature (NOAA OISST) to positions that have none. NOAA publishes each day about two days later, as a preliminary value.
-4. It downloads new daytime colour images from NOAA-20, NOAA-21 and Aqua (NASA GIBS), centred on the storm.
+4. It downloads new daytime colour images from NOAA-20, NOAA-21, Suomi NPP, Aqua and Terra (NASA GIBS), centred on the storm.
 5. It adds the infrared image of the same pass when NASA has it, and sends them to `POST /api/v1/internal/ingestion/satellite-images`, which stores each image once and runs the satellite classifier on it. The Overview page shows the results.
 
-Each satellite passes over a storm about once a day in daylight, so expect up to three new images a day. IBTrACS positions can be days old, and an image is only used within 6 hours of a known position. The 10-minute infrared images on the map (GOES and Himawari) are for viewing only, because the model was not trained on them.
+Each satellite passes over a storm about once a day in daylight, so expect up to five new images a day. IBTrACS positions can be days old, and an image is only used within 6 hours of a known position. The 10-minute infrared images on the map (GOES and Himawari) are for viewing only, because the model was not trained on them.
 
 `LIVE_FEED_INTERVAL_MINUTES` and `LIVE_FEED_MAX_AGE_DAYS` in the root `.env` change the timing. To show the feed on a stored storm:
 ```bash

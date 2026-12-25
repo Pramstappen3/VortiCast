@@ -13,7 +13,7 @@ from torchvision import models
 
 from app.api.endpoints import satellite
 from app.main import app
-from app.services.live_classifier import InfraredClassifier, LiveClassifier, class_of_wind, with_history
+from app.services.live_classifier import InfraredClassifier, LiveClassifier, class_of_wind, group_of_wind, with_history
 
 
 @pytest.fixture(scope="module")
@@ -107,3 +107,11 @@ def test_the_answer_keeps_the_estimate_of_the_image_alone(infrared_checkpoint, m
     alone, strong = answer(), answer(earlier_winds=[{"hours_ago": 0.5, "wind_kts": 250}])
     assert alone["estimated_wind_kts"] == pytest.approx(strong["estimated_wind_kts"])
     assert strong["predicted_t_number"] > alone["predicted_t_number"]
+    assert strong["storm_wind_kts"] > alone["storm_wind_kts"] == pytest.approx(alone["estimated_wind_kts"])
+    assert strong["strength_group"] == group_of_wind(strong["storm_wind_kts"])[0]
+
+
+def test_strength_groups_use_the_usual_limits():
+    assert [group_of_wind(w)[0] for w in (-5, 33.9, 34, 63.9, 64, 95.9, 96, 160)] == [
+        "Below storm strength", "Below storm strength", "Storm", "Storm", "Hurricane", "Hurricane", "Major hurricane", "Major hurricane"]
+    assert all(0 < group_of_wind(w)[1] <= 1 for w in range(-10, 200, 5))

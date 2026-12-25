@@ -213,7 +213,9 @@ public class ChatFactsService {
 
     private static String satellite(SatelliteAnalysisRecord a) {
         String confidence = a.getConfidenceScore() == null ? "" : ", confidence %.0f%%".formatted(a.getConfidenceScore() * 100);
-        return "- Latest satellite estimate (experimental): %s%s.".formatted(a.getPredictedTNumber(), confidence);
+        String group = a.getStrengthGroup() == null ? "" : " Strength group: %s (%.0f%%), from an estimated wind of %.0f knots."
+            .formatted(a.getStrengthGroup().toLowerCase(Locale.ROOT), a.getGroupConfidence() * 100, a.getStormWindKts());
+        return "- Latest satellite estimate (experimental): %s%s.%s".formatted(a.getPredictedTNumber(), confidence, group);
     }
 
     /** The strongest observation of each day, thinned out evenly for very long storms. */

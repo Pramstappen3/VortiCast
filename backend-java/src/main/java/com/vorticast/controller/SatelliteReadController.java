@@ -59,7 +59,7 @@ public class SatelliteReadController {
             SatelliteAnalysisRecord latest = analysisRepository
                 .findFirstBySatelliteImageIdOrderByCreatedAtUtcDesc(img.getId())
                 .orElse(null);
-            item.put("latest_analysis", latest != null ? Map.of(
+            Map<String, Object> analysis = latest == null ? null : new HashMap<>(Map.of(
                 "id", latest.getId(),
                 "status", latest.getStatus(),
                 "predicted_t_number", latest.getPredictedTNumber() != null ? latest.getPredictedTNumber() : "",
@@ -67,7 +67,13 @@ public class SatelliteReadController {
                 "model_name", latest.getModelName() != null ? latest.getModelName() : "",
                 "model_version", latest.getModelVersion() != null ? latest.getModelVersion() : "",
                 "error_message", latest.getErrorMessage() != null ? latest.getErrorMessage() : ""
-            ) : null);
+            ));
+            if (latest != null) {
+                analysis.put("storm_wind_kts", latest.getStormWindKts());
+                analysis.put("strength_group", latest.getStrengthGroup());
+                analysis.put("group_confidence", latest.getGroupConfidence());
+            }
+            item.put("latest_analysis", analysis);
             return item;
         }).toList();
 

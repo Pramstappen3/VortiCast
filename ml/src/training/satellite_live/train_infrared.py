@@ -9,6 +9,7 @@ Rules: ml/evaluation_reports/satellite_live/pass_mark_infrared.md
 """
 
 import argparse
+import csv
 import json
 import math
 import time
@@ -75,12 +76,57 @@ class Images:
         return torch.from_numpy(x).pin_memory() if torch.cuda.is_available() else torch.from_numpy(x)
 
 
+class WithNight(Images):
+    """The day images, followed by night images, which have no colour half and are read from their files."""
+
+    def __init__(self, day: Images, files: list[Path], south: np.ndarray) -> None:
+        super().__init__(day.a, day.b)
+        self.files, self.south = files, south
+
+    def batch(self, pick: np.ndarray) -> torch.Tensor:
+        x = np.zeros((len(pick), SIDE, SIDE, 6), np.uint8)
+        for i, k in enumerate(pick):
+            if k < len(self.a):
+                x[i, ..., :3], x[i, ..., 3:] = self.a[k], self.b[k]
+            else:
+                x[i, ..., 3:] = night_image(self.files[k - len(self.a)], self.south[k - len(self.a)])[0]
+        return torch.from_numpy(x).pin_memory() if torch.cuda.is_available() else torch.from_numpy(x)
+
+
+def night_image(file: Path, south: bool) -> tuple[np.ndarray, bool]:
+    """Pixels, and whether the storm is in view: few gaps in the middle 11 degrees and none at its centre."""
+    with Image.open(file) as opened:
+        a = np.asarray(opened.convert("RGBA").resize((SIDE, SIDE), Image.Resampling.NEAREST))
+    seen = a[..., 3] > 127
+    edge = round(SIDE * (1 - 5.5 / 7.7) / 2)
+    view = seen[edge:-edge, edge:-edge]
+    n = len(view)
+    middle = slice(3 * n // 8, 5 * n // 8)
+    pixels = a[..., :3] * seen[..., None]
+    return pixels[::-1] if south else pixels, bool(view.mean() > 0.85 and view[middle, middle].mean() > 0.98)
+
+
+def load_night(folder: Path, names: list[str]) -> list[dict]:
+    """Rows of the night images in which the storm is in view."""
+    rows = []
+    for name in names:
+        with (folder / name).open(encoding="utf-8", newline="") as f:
+            rows += [r for r in csv.DictReader(f) if (folder / "night" / (Path(r["file"]).stem + ".png")).exists()]
+    for r in rows:
+        r["path"] = folder / "night" / (Path(r["file"]).stem + ".png")
+    with ThreadPoolExecutor(10) as pool:
+        good = list(pool.map(lambda r: night_image(r["path"], False)[1], rows))
+    return [r for r, ok in zip(rows, good) if ok]
+
+
 @torch.no_grad()
-def predict(net: torch.nn.Module, data: Images, pick: np.ndarray, device: str, turns: int = 4) -> tuple[np.ndarray, np.ndarray]:
+def predict(
+    net: torch.nn.Module, data: Images, pick: np.ndarray, device: str, turns: int = 4, batch: int = 48,
+) -> tuple[np.ndarray, np.ndarray]:
     net.eval()
     probs, winds = [], []
     with ThreadPoolExecutor(3) as pool:
-        for x in pool.map(data.batch, [pick[i : i + 48] for i in range(0, len(pick), 48)]):
+        for x in pool.map(data.batch, [pick[i : i + batch] for i in range(0, len(pick), batch)]):
             x = x.to(device).permute(0, 3, 1, 2).float() / 255
             one = torch.ones(len(x), device=device)
             p = w = 0
@@ -108,6 +154,8 @@ def main() -> None:
     parser.add_argument("--patience", type=int, default=0, help="with --validate: stop after this many epochs without a lower "
                         "mean class distance, and keep the best epoch")
     parser.add_argument("--stop-after", type=int, default=0, help="end after this epoch without changing the schedule")
+    parser.add_argument("--fold", type=int, help="0, 1 or 2: with --validate, hold out this third of the storms instead")
+    parser.add_argument("--night", nargs="+", default=[], help="lists of night images to learn from as well")
     parser.add_argument("--seed", type=int, default=1)
     args = parser.parse_args()
     torch.manual_seed(args.seed)
@@ -120,6 +168,10 @@ def main() -> None:
     wind = np.array([float(r["wind"]) for r in rows])
     label = wind_to_class(wind)
     late = np.array([r["sid"][:4] >= "2024" for r in rows])
+    if args.fold is not None:
+        storms = np.array(sorted({r["sid"] for r in rows}))
+        part = dict(zip(np.random.default_rng(0).permutation(storms).tolist(), np.arange(len(storms)) % 3))
+        late = np.array([part[r["sid"]] == args.fold for r in rows])
     train = np.flatnonzero(~late if args.validate else np.ones(len(rows), bool))
     held = np.flatnonzero(late)
     soft = torch.from_numpy(colour.soft_labels(wind)).to(device)
@@ -127,12 +179,26 @@ def main() -> None:
     chance = (1 / np.bincount(label[train], minlength=8)[label[train]]) ** args.balance
     chance /= chance.sum()
 
+    if args.night:
+        extra = load_night(args.folder, args.night)
+        held_storms = {rows[i]["sid"] for i in held} if args.validate else set()
+        dark = np.array([float(r["wind"]) for r in extra])
+        use = np.array([r["sid"] not in held_storms for r in extra])
+        data = WithNight(data, [r["path"] for r in extra], np.array([float(r["lat"]) < 0 for r in extra]))
+        group = wind_to_class(dark)
+        weight = np.where(use, (1 / np.maximum(np.bincount(group[use], minlength=8), 1)[group]) ** args.balance, 0)
+        train = np.concatenate([train, len(rows) + np.arange(len(extra))])
+        chance = np.concatenate([chance / 2, weight / weight.sum() / 2])  # as many night as day images
+        soft = torch.cat([soft, torch.from_numpy(colour.soft_labels(dark)).to(device)])
+        target = torch.cat([target, torch.from_numpy(((dark - colour.WIND_MEAN) / colour.WIND_STD).astype(np.float32)).to(device)])
+        print("night images", len(extra), "used", int(use.sum()), flush=True)
+
     net = build(args.backbone).to(device).to(memory_format=torch.channels_last)
     optimizer = torch.optim.AdamW(net.parameters(), args.lr, weight_decay=0.05)
-    per_epoch = len(train) // args.batch
+    per_epoch = (len(train) - (len(extra) if args.night else 0)) * (2 if args.night else 1) // args.batch
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, args.lr, total_steps=per_epoch * args.epochs, pct_start=0.15)
     scaler = torch.amp.GradScaler(device)
-    pool = ThreadPoolExecutor(4)
+    pool = ThreadPoolExecutor(6 if args.night else 4)
     best, best_epoch, best_state = math.inf, 0, None
     for epoch in range(args.epochs):
         net.train()
