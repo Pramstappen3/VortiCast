@@ -154,8 +154,8 @@ class LiveSatelliteIngestionTests {
     }
 
     @Test
-    void earlierPassesOfTheLast36HoursGoToTheModel() throws Exception {
-        for (String time : List.of("2026-12-18T01:30:00Z", "2026-12-20T01:30:00Z", "2026-12-21T07:30:00Z", "2026-12-20T13:30:00Z")) {
+    void earlierPassesOfTheLastThreeDaysGoToTheModel() throws Exception {
+        for (String time : List.of("2026-12-17T01:30:00Z", "2026-12-20T01:30:00Z", "2026-12-21T07:30:00Z", "2026-12-20T13:30:00Z")) {
             mockMvc.perform(send("image/jpeg", time)
                     .file(new MockMultipartFile("infrared", "i.png", "image/png", new byte[] {4}))
                     .header("X-Internal-Token", "test-ingest-token"))

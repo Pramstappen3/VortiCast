@@ -1,0 +1,118 @@
+{
+ "images": 14096,
+ "with_adt": 0.595,
+ "storms": 2345,
+ "spread": [
+  5.05,
+  0.0388
+ ],
+ "average_only": {
+  "macro_f1": 0.572,
+  "f1_per_class": [
+   0.52,
+   0.35,
+   0.6,
+   0.52,
+   0.71,
+   0.67,
+   0.69,
+   0.51
+  ],
+  "accuracy": 0.582,
+  "within_one": 0.955,
+  "distance": 0.464,
+  "wind_mae_kts": 7.0,
+  "groups_macro_f1": 0.783,
+  "groups_f1": [
+   0.83,
+   0.7,
+   0.75,
+   0.85
+  ],
+  "groups_accuracy": 0.776
+ },
+ "series_cv": {
+  "macro_f1": 0.613,
+  "f1_per_class": [
+   0.51,
+   0.36,
+   0.67,
+   0.61,
+   0.77,
+   0.7,
+   0.73,
+   0.55
+  ],
+  "accuracy": 0.635,
+  "within_one": 0.967,
+  "distance": 0.398,
+  "wind_mae_kts": 5.71,
+  "groups_macro_f1": 0.827,
+  "groups_f1": [
+   0.86,
+   0.76,
+   0.8,
+   0.88
+  ],
+  "groups_accuracy": 0.821
+ },
+ "series_cv_with_adt": {
+  "macro_f1": 0.6,
+  "f1_per_class": [
+   0.3,
+   0.3,
+   0.73,
+   0.66,
+   0.79,
+   0.72,
+   0.74,
+   0.56
+  ],
+  "accuracy": 0.707,
+  "within_one": 0.987,
+  "distance": 0.306,
+  "wind_mae_kts": 5.72,
+  "groups_macro_f1": 0.818,
+  "groups_f1": [
+   0.75,
+   0.81,
+   0.82,
+   0.89
+  ],
+  "groups_accuracy": 0.819
+ },
+ "largest_gains": [
+  [
+   245615,
+   "day_5"
+  ],
+  [
+   234419,
+   "lon"
+  ],
+  [
+   139439,
+   "day_10"
+  ],
+  [
+   134374,
+   "day_0_4"
+  ],
+  [
+   126899,
+   "adt_wind_3"
+  ],
+  [
+   125434,
+   "now"
+  ],
+  [
+   116233,
+   "day_25"
+  ],
+  [
+   100423,
+   "adt_wind_6"
+  ]
+ ]
+}

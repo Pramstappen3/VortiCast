@@ -1,4 +1,4 @@
-"""Forecasts for a storm: GFS from NOAA's archive, AIFS and IFS from ECMWF's, hurricane models from NCAR's."""
+"""Forecasts for a storm: GFS from NOAA's archive, AIFS and IFS from ECMWF's, hurricane models from NCAR's, and ADT estimates."""
 
 import logging
 import re
@@ -14,6 +14,7 @@ import numpy as np
 
 from app.ml import ecmwf, hurricane_models
 from app.ml.gfs import LEADS, cut, load_run, run_for
+from app.ml.storm_series import read_adt
 
 logger = logging.getLogger("vorticast.ml.weather")
 
@@ -120,6 +121,41 @@ def _season_tracks(client: httpx.Client, pool: ThreadPoolExecutor, basin: str, y
     with _lock:
         _tracks[basin, year] = (time.monotonic(), tracks)
     return tracks
+
+
+ADT_URL = "https://tropic.ssec.wisc.edu/real-time/adt/"
+
+
+def storm_adt(when: datetime, lat: float, lon: float) -> np.ndarray | None:
+    """CIMSS's ADT estimates of the storm at this place, or None without them. See app/ml/storm_series.py."""
+    basins, year = hurricane_models.season_files(when, lat, lon)
+    try:
+        with httpx.Client(timeout=TIMEOUT, follow_redirects=True) as client, ThreadPoolExecutor(8) as pool:
+            near = []
+            for basin in basins:
+                for name, track in _season_tracks(client, pool, basin, year).items():
+                    distance = hurricane_models.track_distance(track, when, lat, lon)
+                    if distance <= 3:
+                        near.append((distance, name))
+            if not near:
+                return None
+            name = min(near)[1]
+            letters = {"al": "L", "ep": "E", "cp": "C", "wp": "W", "io": "AB", "sh": "SP"}[name[:2]]
+            # Active storms are on the main page, finished ones in a folder by calendar year
+            for folder in ("", f"archive{when.year}/", f"archive{when.year + 1}/"):
+                for letter in letters:
+                    answer = client.get(f"{ADT_URL}{folder}{name[2:4]}{letter}-list.txt")
+                    if answer.status_code == 404:
+                        continue
+                    answer.raise_for_status()
+                    table = read_adt(answer.text)
+                    recent = table[np.abs(table[:, 0] - when.timestamp() / 3600) <= 24]
+                    # Storm numbers start again every season, so check that it is the same storm
+                    if len(recent) and np.median(np.hypot(recent[:, 1] - lat, (recent[:, 2] - lon + 180) % 360 - 180)) <= 6:
+                        return table
+    except (httpx.HTTPError, ValueError) as error:
+        logger.warning("No ADT estimates: %s", type(error).__name__)
+    return None
 
 
 def _cached(key: tuple) -> Any:

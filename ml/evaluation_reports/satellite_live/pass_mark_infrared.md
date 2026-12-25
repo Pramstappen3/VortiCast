@@ -114,7 +114,7 @@ excludes zero, and macro F1 not lower for the classes nor for the groups. It is 
 
 ## Outcome of the storm series
 
-Scored once on 2026-12-25 (`test_series.json`), the fourth time that a live model is scored on these 3,714 images.
+Scored once on 2026-12-25 (`test_series_night.json`), the fourth time that a live model is scored on these 3,714 images.
 
 | On the same images | Served (average) | Storm series with nights |
 |---|---:|---:|
@@ -127,3 +127,37 @@ Scored once on 2026-12-25 (`test_series.json`), the fourth time that a live mode
 The four groups of the **served** model are used in the app. Its macro F1 for them is 0.803 (95% interval 0.776 to 0.826), exactly right 78.6%
 (`test_groups.json`). It was not changed or tuned for the groups. The stated confidence fits: 95% stated is 96% right, 75% is 72%, but
 below 60% it is too high (55% stated, 47% right).
+
+# Next round: with CIMSS's ADT estimates (written on 2026-12-25, before any test)
+
+**Idea.** The University of Wisconsin (CIMSS) publishes automatic wind estimates from geostationary infrared images about every half hour, for
+storms in every ocean ([ADT](https://tropic.ssec.wisc.edu/real-time/adt/)). They come from other satellites than our images and fill the hours
+between passes. A gradient-boosted model reads them together with our networks' estimates of the storm's daytime passes. Estimates count only
+from half an hour after their time. The official wind is not an input. The result is therefore a combination of our networks with an outside
+product, and has to be called that.
+
+**On the 1,551 validation images** (trained on storms before 2024), against the served average: macro F1 of the classes 0.691 to 0.717 (95%
+interval of the change +0.001 to +0.048), of the groups 0.788 to 0.832 (+0.020 to +0.067), wind error 6.3 to 5.0 kt (-1.67 to -0.97). ADT is
+there for 73% of them.
+
+**Also tried and dropped**, because they added nothing on top: night infrared passes, a third network trained on day and night images, a
+network that sees images of the same moment, and storms with many images, less often (F1 of one image 0.602 against 0.605), and two more
+CIMSS products (D-PRINT and D-MINT). The earlier model with night images is in the code at commit df71e99.
+
+**Pass mark.** One test on the 3,714 test images against the served average: lower mean wind error with a 95% interval over storms that
+excludes zero, and macro F1 not lower for the classes nor for the groups. It is the fifth time that a live model is scored on these storms.
+
+## Outcome with ADT
+
+Scored once on 2026-12-25 (`test_series_adt.json`). The networks' estimates were the ones saved from the round before. A first attempt stopped
+for lack of graphics memory before anything was scored. ADT was there for 2,609 of the 3,714 images.
+
+| On the same images | Served (average) | With XGBoost and ADT |
+| :--- | ---: | ---: |
+| Macro F1, eight classes | 0.639 | 0.642 (95% interval of the change -0.032 to +0.031) |
+| Exactly right, eight classes | 63.9% | 62.8% |
+| Macro F1, four groups | 0.803 | 0.840 (+0.017 to +0.056) |
+| Exactly right, four groups | 78.6% | 83.4% |
+| Mean wind error | 5.91 kt | 4.93 kt (-1.27 to -0.69) |
+
+**It passes** and is served as 4.0.0. The eight classes as a whole did not improve: T7 and T8 did, but the F1 of T1.5 fell from 0.65 to 0.50.

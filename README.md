@@ -347,21 +347,24 @@ Reports are written to `ml/evaluation_reports/`.
 - **Status: experimental.** The app averages three EfficientNetB0 models. On the held-out test split (177 images) they reach 0.46 accuracy, 0.87 within one class and 0.41 macro-F1, against 0.42, 0.85 and 0.37 for the earlier single model. That gain is small enough to be partly luck: it missed the improvement target set before testing (see `ml/README.md`). The T1.5 and T8 classes have very few training images, and the expanded dataset (`ml/datasets/expanded_v1/`) has no independently verified images yet. Treat outputs as unvalidated.
 - The ML service loads the checkpoint set by `SATELLITE_MODEL_PATH`, or averages several separated by commas. Without it, the service reports `SATELLITE_MODEL_NOT_TRAINED` (503). `docker-compose.yml` uses the three files in `ml/saved_models/efficientnet_b0_ensemble/`. To go back to the single model, set `SATELLITE_MODEL_PATH=/app/saved_models/efficientnet_b0_finetuned/efficientnet_b0_best.pt` in the root `.env` and run `docker compose up -d ml-service`.
 
-### Satellite Classifier for Live Images (ConvNeXt-Tiny) — Experimental
-The live feed's NASA images look different from the photos above, so they have their own model. Two ConvNeXt-Tiny networks look at the colour image and the infrared image (cloud-top temperature) of the same satellite pass and estimate the wind. The two estimates are averaged with those of the storm's passes in the last 36 hours, where newer passes count more, and the T-number follows from the result. They were trained on 14,096 NASA GIBS image pairs from 2002 to October 2025, with the wind taken from IBTrACS. On 3,714 images of 123 later storms:
+### Satellite Classifier for Live Images (ConvNeXt-Tiny, XGBoost and ADT) — Experimental
+The live feed's NASA images look different from the photos above, so they have their own model. Two ConvNeXt-Tiny networks look at the colour image and the infrared image (cloud-top temperature) of the same satellite pass and estimate the wind. An XGBoost model then combines their estimate with those of the storm's passes in the last 72 hours and with the University of Wisconsin's [ADT](https://tropic.ssec.wisc.edu/real-time/adt/) estimates, which are made automatically from geostationary images about every half hour. The T-number follows from the resulting wind. So the result is not only our own networks' work: it includes an outside product. The training used 14,096 NASA GIBS image pairs from 2002 to October 2025, with the wind taken from IBTrACS. On 3,714 images of 123 later storms:
 
 | On the same images | Exactly right | Within one class | Macro F1 | Precision | Recall |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | Model for uploaded photos | 33% | 79% | 0.29 | - | - |
 | Colour only | 54% | 91% | 0.48 | 0.45 | 0.53 |
 | Colour and infrared, one pass | 59% | 97% | 0.59 | 0.59 | 0.61 |
-| **Colour and infrared, with earlier passes (default)** | **64%** | **97%** | **0.64** | **0.65** | **0.64** |
+| Colour and infrared, average with earlier passes (v3.1.0) | 64% | 97% | 0.64 | 0.65 | 0.64 |
+| **The same with XGBoost and ADT (v4.0.0, default)** | **63%** | **97%** | **0.64** | **0.67** | **0.65** |
+
+The last step does not change the class score, and the weakest class (T1.5) got worse (F1 0.65 to 0.50). It lowers the mean wind error from 5.9 to 4.9 kt (95% interval of the change -1.3 to -0.7). 70% of the test images had an ADT estimate; without one the model uses only the passes.
 
 These numbers cannot be compared with the 0.41 above, because the images are different.
 
-**Strength groups.** The same estimated wind also gives one of four groups, which the page shows first: below storm strength (under 34 kt), storm (34 to 63), hurricane (64 to 95) and major hurricane (96 or more). On the same 3,714 images the group is exactly right for 79%, with macro F1 0.80 (95% interval 0.78 to 0.83). Four groups are an easier task than eight classes, so do not compare this with the table above.
+**Strength groups.** The same estimated wind also gives one of four groups, which the page shows first: below storm strength (under 34 kt), storm (34 to 63), hurricane (64 to 95) and major hurricane (96 or more). On the same 3,714 images the group is exactly right for 83%, with macro F1 0.84 (95% interval 0.82 to 0.86). It was 79% and 0.80 without ADT. Four groups are an easier task than eight classes, so do not compare this with the table above.
 
-The test storms were scored four times for live models: once for each of the last three rows, and once for a model that also read night images. That one missed its pass mark and is not used. The ML service loads the checkpoints in `SATELLITE_INFRARED_MODEL_PATH`. When an image has no infrared partner it uses the colour-only ones in `SATELLITE_LIVE_MODEL_PATH`, and without those the photo model. Rules and results: `ml/evaluation_reports/satellite_live/`.
+The test storms were scored five times for live models: once for each of the last four rows, and once for a model that also read night images. That one missed its pass mark and is not used. The ML service loads the checkpoints in `SATELLITE_INFRARED_MODEL_PATH` and the XGBoost model in `SATELLITE_SERIES_MODEL_PATH`. Leave the second one empty to go back to the average. When an image has no infrared partner it uses the colour-only ones in `SATELLITE_LIVE_MODEL_PATH`, and without those the photo model. Rules and results: `ml/evaluation_reports/satellite_live/`.
 
 ### Live Satellite Feed — Experimental
 The `live-feed` container (`ml/src/live/satellite_feed.py`) looks for new data every 30 minutes:

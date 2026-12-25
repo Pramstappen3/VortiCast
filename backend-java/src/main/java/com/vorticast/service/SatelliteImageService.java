@@ -1,6 +1,7 @@
 package com.vorticast.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vorticast.entity.Observation;
 import com.vorticast.entity.SatelliteAnalysisRecord;
 import com.vorticast.entity.SatelliteImage;
 import com.vorticast.entity.Storm;
@@ -22,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -33,7 +35,7 @@ import org.springframework.web.client.RestClient;
 public class SatelliteImageService {
 
     private static final String UPLOAD = "UPLOAD";
-    private static final Duration HISTORY = Duration.ofHours(36);
+    private static final Duration HISTORY = Duration.ofHours(72);
 
     private final SatelliteImageRepository imageRepository;
     private final SatelliteAnalysisRecordRepository analysisRepository;
@@ -112,9 +114,16 @@ public class SatelliteImageService {
                 "filename", image.getOriginalFilename()
             ));
             if (!UPLOAD.equals(image.getSource())) {
-                // Only the hemisphere matters to the live model, so any position near the end of the track will do
-                observationRepository.findFirstByStormIdOrderByTimestampUtcDesc(image.getStorm().getId())
+                Instant taken = image.getCapturedAtUtc();
+                Integer stormId = image.getStorm().getId();
+                Optional<Observation> fix = taken == null ? Optional.empty()
+                    : observationRepository.findFirstByStormIdAndTimestampUtcLessThanEqualOrderByTimestampUtcDesc(stormId, taken);
+                fix.or(() -> observationRepository.findFirstByStormIdOrderByTimestampUtcDesc(stormId))
                     .ifPresent(o -> request.put("live_feed_latitude", o.getLatitude()));
+                fix.ifPresent(o -> {
+                    request.put("live_feed_longitude", o.getLongitude());
+                    request.put("captured_at_utc", taken.toString());
+                });
                 Path infrared = infraredPath(image);
                 if (Files.isRegularFile(infrared)) {
                     request.put("infrared_base64", Base64.getEncoder().encodeToString(Files.readAllBytes(infrared)));
