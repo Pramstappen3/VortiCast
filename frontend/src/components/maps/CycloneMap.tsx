@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { 
   MapContainer, 
   TileLayer, 
+  WMSTileLayer,
   Marker, 
   Popup, 
   Polyline, 
@@ -16,6 +17,8 @@ import { formatCoordinates, formatWindSpeed, formatPressure, formatTrackError, g
 import {
   GIBS_LAYERS,
   LIVE_REFRESH_MS,
+  WORLD_LAYER_ID,
+  WORLD_WMS_URL,
   buildGibsTileUrl,
   buildLiveTileUrl,
   fetchLatestImageTime,
@@ -26,6 +29,7 @@ import {
 } from '../../config/gibsLayers';
 import { AlertTriangle, Satellite, Loader2, SlidersHorizontal } from 'lucide-react';
 import { theme } from '../../config/theme';
+import { FilledTileLayer } from './FilledTileLayer';
 
 interface CycloneMapProps {
   cyclones: Cyclone[];
@@ -39,9 +43,25 @@ interface CycloneMapProps {
 // Helper to auto-recenter map when selected cyclone changes
 const RecenterMap: React.FC<{ center: [number, number]; zoom?: number }> = ({ center, zoom = 6 }) => {
   const map = useMap();
+  const [lat, lon] = center;
+  // Compare the numbers: the array is new on every render, which sent the map back while tiles were loading.
   useEffect(() => {
-    map.flyTo(center, zoom, { duration: 1.2 });
-  }, [center, zoom, map]);
+    map.flyTo([lat, lon], zoom, { duration: 1.2 });
+  }, [lat, lon, zoom, map]);
+  return null;
+};
+
+// Stops zooming out at about one world, whatever the width of the map
+const LimitZoomOut: React.FC = () => {
+  const map = useMap();
+  useEffect(() => {
+    const limit = () => map.setMinZoom(Math.max(1, Math.round(Math.log2(map.getSize().x / 256))));
+    limit();
+    map.on('resize', limit);
+    return () => {
+      map.off('resize', limit);
+    };
+  }, [map]);
   return null;
 };
 
@@ -136,7 +156,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
   const dayIsChecked = dayKey !== null && checkedDay?.key === dayKey;
   const dayIsMissing = dayIsChecked && checkedDay?.nearest !== selectedDate;
   const gibsTileUrl =
-    activeGibsLayer && dayIsChecked && !dayIsMissing ? buildGibsTileUrl(activeGibsLayer, selectedDate) : null;
+    activeGibsLayer && !activeGibsLayer.worldMap && dayIsChecked && !dayIsMissing ? buildGibsTileUrl(activeGibsLayer, selectedDate) : null;
   const usualLayer = GIBS_LAYERS[0];
   const canUseUsualLayer = selectedLayerId !== usualLayer.id && selectedDate >= usualLayer.startDate;
 
@@ -178,6 +198,32 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
       setTileLoading(false);
     }
   }, [satelliteEnabled, gibsTileUrl]);
+
+  // Kept between renders, because a new object makes the layer load again.
+  const worldParams = useMemo(
+    () =>
+      ({
+        layers: WORLD_LAYER_ID,
+        format: 'image/png',
+        transparent: true,
+        version: '1.3.0',
+        // Without a time the server sends its newest picture.
+        ...(selectedDate < todayUtc ? { time: `${selectedDate}T12:00:00Z` } : {}),
+      }) as L.WMSParams,
+    [selectedDate, todayUtc]
+  );
+
+  const tilesLoading = () => {
+    setTileError(null);
+    setTileLoading(true);
+  };
+  const tilesLoaded = () => setTileLoading(false);
+  const tilesFailed = () => {
+    setTileLoading(false);
+    setTileError(
+      `Some satellite images for ${selectedDate} did not load. Check the internet connection. Storm tracks are not affected.`
+    );
+  };
 
   // Fallback map center
   const firstWithCoords = cyclones.find(
@@ -331,8 +377,19 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
                     </div>
                   ))}
                   {stormLon != null && !liveSatellite && (
-                    <p className="text-amber-300">These satellites do not cover this storm's area. Use a True Color layer instead.</p>
+                    <p className="text-amber-300">These satellites do not cover this storm's area.</p>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedLayerId(WORLD_LAYER_ID);
+                      setHasCustomDate(true);
+                      setSelectedDate(todayUtc);
+                    }}
+                    className="px-2 py-1 rounded border border-cyan-800/50 hover:bg-cyan-900/60"
+                  >
+                    Show the worldwide picture
+                  </button>
                   {selectedCyclone?.current && !stormIsCurrent && (
                     <p className="text-amber-300">
                       This shows the clouds now. The storm's last position is from{' '}
@@ -347,6 +404,18 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
                   <span>{gibsValidation.error}</span>
                 </div>
+              )}
+
+              {satelliteEnabled && activeGibsLayer && !activeGibsLayer.live && !dayIsMissing && (
+                <p className="text-[11px] text-slate-400">
+                  {activeGibsLayer.worldMap
+                    ? selectedDate < todayUtc
+                      ? 'All weather satellites joined together, at 12:00 UTC.'
+                      : 'All weather satellites joined together. Newest picture, updated every 3 hours.'
+                    : selectedDate === todayUtc && activeGibsLayer.fillFrom
+                    ? "Today's image is still being taken, so parts of the map are empty. Choose yesterday for a full one."
+                    : activeGibsLayer.note ?? 'Gaps are filled from other satellites. The far north is dark in winter.'}
+                </p>
               )}
 
               {satelliteEnabled && activeGibsLayer && dayIsMissing && (
@@ -438,6 +507,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
         scrollWheelZoom={true}
         className="w-full h-full"
       >
+        <LimitZoomOut />
         <RecenterMap center={defaultCenter} zoom={selectedCyclone ? 5 : 4} />
         <TileLayer url={tileUrl} attribution={tileAttribution} maxZoom={18} zIndex={1} className="basemap" />
         {satelliteEnabled &&
@@ -455,30 +525,29 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
                 />
               )
           )}
-        {satelliteEnabled && activeGibsLayer && gibsTileUrl && (
-          <TileLayer
-            key={`${activeGibsLayer.id}-${selectedDate}`}
-            url={gibsTileUrl}
+        {satelliteEnabled && activeGibsLayer?.worldMap && (
+          <WMSTileLayer
+            key={`world-${selectedDate}`}
+            url={WORLD_WMS_URL}
+            params={worldParams}
             attribution={activeGibsLayer.attribution}
             opacity={opacity}
             maxNativeZoom={activeGibsLayer.maxNativeZoom}
             maxZoom={18}
             zIndex={200}
-            eventHandlers={{
-              loading: () => {
-                setTileError(null);
-                setTileLoading(true);
-              },
-              load: () => {
-                setTileLoading(false);
-              },
-              tileerror: () => {
-                setTileLoading(false);
-                setTileError(
-                  `Some satellite images for ${selectedDate} did not load. Check the internet connection. Storm tracks are not affected.`
-                );
-              },
-            }}
+            eventHandlers={{ loading: tilesLoading, load: tilesLoaded, tileerror: tilesFailed }}
+          />
+        )}
+        {satelliteEnabled && activeGibsLayer && gibsTileUrl && (
+          <FilledTileLayer
+            url={gibsTileUrl}
+            fillUrls={(activeGibsLayer.fillFrom ?? []).map((id) => buildGibsTileUrl(activeGibsLayer, selectedDate, id))}
+            attribution={activeGibsLayer.attribution}
+            opacity={opacity}
+            maxNativeZoom={activeGibsLayer.maxNativeZoom}
+            onLoading={tilesLoading}
+            onLoad={tilesLoaded}
+            onError={tilesFailed}
           />
         )}
 

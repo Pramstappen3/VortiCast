@@ -14,12 +14,18 @@ export interface GibsLayerConfig {
   maxNativeZoom: number;
   startDate: string; // YYYY-MM-DD (inclusive)
   live?: LiveSatellite[]; // Set for layers that show the newest image instead of a chosen day
+  fillFrom?: string[]; // NASA GIBS layers of other satellites that fill the gaps between this one's passes
+  worldMap?: boolean; // Set for EUMETSAT's joined picture of all weather satellites
+  note?: string; // What the user should know about empty areas
   attribution: string;
 }
 
 export const GIBS_BASE_URL = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best';
 export const GIBS_DEFAULT_ATTRIBUTION =
   'Imagery provided by services from the Global Imagery Browse Services (GIBS), operated by the NASA/GSFC/Earth Science Data and Information System (ESDIS).';
+
+export const WORLD_WMS_URL = 'https://view.eumetsat.int/geoserver/wms';
+export const WORLD_LAYER_ID = 'mumi:worldcloudmap_ir108';
 
 export const LIVE_REFRESH_MS = 10 * 60 * 1000;
 
@@ -33,7 +39,20 @@ export const GIBS_LAYERS: GibsLayerConfig[] = [
     tileMatrixSet: 'GoogleMapsCompatible_Level9',
     maxNativeZoom: 9,
     startDate: '2018-01-05',
+    fillFrom: ['VIIRS_NOAA21_CorrectedReflectance_TrueColor', 'MODIS_Aqua_CorrectedReflectance_TrueColor'],
     attribution: GIBS_DEFAULT_ATTRIBUTION,
+  },
+  {
+    id: WORLD_LAYER_ID,
+    label: 'WORLDWIDE — Infrared, no gaps',
+    category: 'Infrared',
+    description: 'Joined infrared picture from the weather satellites around the equator, including the Indian Ocean.',
+    format: 'png',
+    tileMatrixSet: '',
+    maxNativeZoom: 7,
+    startDate: '2021-06-07',
+    worldMap: true,
+    attribution: 'Contains modified EUMETSAT Meteosat data',
   },
   {
     id: 'LIVE_INFRARED',
@@ -60,6 +79,7 @@ export const GIBS_LAYERS: GibsLayerConfig[] = [
     tileMatrixSet: 'GoogleMapsCompatible_Level9',
     maxNativeZoom: 9,
     startDate: '2000-02-24',
+    fillFrom: ['VIIRS_NOAA20_CorrectedReflectance_TrueColor', 'MODIS_Aqua_CorrectedReflectance_TrueColor'],
     attribution: GIBS_DEFAULT_ATTRIBUTION,
   },
   {
@@ -71,6 +91,19 @@ export const GIBS_LAYERS: GibsLayerConfig[] = [
     tileMatrixSet: 'GoogleMapsCompatible_Level9',
     maxNativeZoom: 9,
     startDate: '2015-11-24',
+    fillFrom: ['VIIRS_NOAA20_CorrectedReflectance_TrueColor', 'VIIRS_NOAA21_CorrectedReflectance_TrueColor'],
+    attribution: GIBS_DEFAULT_ATTRIBUTION,
+  },
+  {
+    id: 'VIIRS_NOAA20_Brightness_Temp_BandI5_Day',
+    label: 'VIIRS NOAA-20 — Thermal Infrared (Band I5)',
+    category: 'Infrared',
+    description: 'Daytime thermal infrared brightness temperature for convective cloud-top analysis.',
+    format: 'png',
+    tileMatrixSet: 'GoogleMapsCompatible_Level9',
+    maxNativeZoom: 9,
+    startDate: '2018-01-05',
+    fillFrom: ['VIIRS_NOAA21_Brightness_Temp_BandI5_Day', 'VIIRS_SNPP_Brightness_Temp_BandI5_Day'],
     attribution: GIBS_DEFAULT_ATTRIBUTION,
   },
   {
@@ -82,6 +115,7 @@ export const GIBS_LAYERS: GibsLayerConfig[] = [
     tileMatrixSet: 'GoogleMapsCompatible_Level9',
     maxNativeZoom: 9,
     startDate: '2015-11-24',
+    fillFrom: ['VIIRS_NOAA20_Brightness_Temp_BandI5_Day', 'VIIRS_NOAA21_Brightness_Temp_BandI5_Day'],
     attribution: GIBS_DEFAULT_ATTRIBUTION,
   },
   {
@@ -93,6 +127,7 @@ export const GIBS_LAYERS: GibsLayerConfig[] = [
     tileMatrixSet: 'GoogleMapsCompatible_Level6',
     maxNativeZoom: 6,
     startDate: '2000-06-01',
+    note: 'Only rain is coloured. Clear areas had no rain. New days arrive about two days late.',
     attribution: GIBS_DEFAULT_ATTRIBUTION,
   },
 ];
@@ -103,8 +138,12 @@ export function getUtcDateString(offsetDays = 0): string {
   return d.toISOString().slice(0, 10);
 }
 
+/**
+ * NASA can refuse the time that it reports as the newest one, which left out Himawari, so this asks for
+ * the newest image. The time at the end only makes the browser load a newer image when there is one.
+ */
 export function buildLiveTileUrl(layer: GibsLayerConfig, satelliteId: string, time: string): string {
-  return `${GIBS_BASE_URL}/${satelliteId}/default/${time}/${layer.tileMatrixSet}/{z}/{y}/{x}.${layer.format}`;
+  return `${GIBS_BASE_URL}/${satelliteId}/default/default/${layer.tileMatrixSet}/{z}/{y}/{x}.${layer.format}?newest=${time}`;
 }
 
 /** Time of a satellite's newest image. NASA reports it in a header of the "default" tile. */
@@ -128,6 +167,7 @@ export function nearestLiveSatellite(satellites: LiveSatellite[], lon: number): 
  * in the year before it. Satellites stop delivering without notice, so this asks NASA.
  */
 export async function fetchNearestImageDate(layer: GibsLayerConfig, date: string): Promise<string | null> {
+  if (layer.worldMap) return date;
   const yearBefore = new Date(`${date}T00:00:00Z`);
   yearBefore.setUTCDate(yearBefore.getUTCDate() - 365);
   const range = `${yearBefore.toISOString().slice(0, 10)}--${date}`;
@@ -139,8 +179,8 @@ export async function fetchNearestImageDate(layer: GibsLayerConfig, date: string
   return days.length > 0 ? days.sort()[days.length - 1] : null;
 }
 
-export function buildGibsTileUrl(layer: GibsLayerConfig, date: string): string {
-  return `${GIBS_BASE_URL}/${layer.id}/default/${date}/${layer.tileMatrixSet}/{z}/{y}/{x}.${layer.format}`;
+export function buildGibsTileUrl(layer: GibsLayerConfig, date: string, layerId: string = layer.id): string {
+  return `${GIBS_BASE_URL}/${layerId}/default/${date}/${layer.tileMatrixSet}/{z}/{y}/{x}.${layer.format}`;
 }
 
 export type GibsValidationResult =
