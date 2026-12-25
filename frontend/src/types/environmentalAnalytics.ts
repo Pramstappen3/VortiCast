@@ -158,3 +158,10 @@ export interface EnvironmentalGenerationHistoryResponse {
   items: GenerationHistoryItem[];
   limitations: string[];
 }
+
+/** Sea temperature and ocean heat at one stored storm position */
+export interface StormOceanPoint {
+  storm_observation_time_utc: string;
+  sst_c: number | null;
+  tchp_kj_cm2: number | null;
+}
