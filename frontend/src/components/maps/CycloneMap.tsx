@@ -46,7 +46,15 @@ const RecenterMap: React.FC<{ center: [number, number]; zoom?: number }> = ({ ce
   const [lat, lon] = center;
   // Compare the numbers: the array is new on every render, which sent the map back while tiles were loading.
   useEffect(() => {
+    // One world around the storm: the copies beside it have no storms on them.
+    // The limit is set after the flight, because it would interrupt it.
+    const setEdges = () => map.setMaxBounds([[-85, lon - 180], [85, lon + 180]]);
+    map.setMaxBounds(undefined);
     map.flyTo([lat, lon], zoom, { duration: 1.2 });
+    map.once('moveend', setEdges);
+    return () => {
+      map.off('moveend', setEdges);
+    };
   }, [lat, lon, zoom, map]);
   return null;
 };
@@ -248,10 +256,9 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
     );
   }
 
-  // Leaflet draws 179 to -179 across the whole map, so keep the track within 180 degrees of the storm.
+  // Leaflet draws 179 to -179 across the whole map, so keep everything within 180 degrees of the storm.
   const trackLon = (lon: number): number => {
-    const reference = selectedCyclone?.current?.lon;
-    return reference == null ? lon : lon + 360 * Math.round((reference - lon) / 360);
+    return lon + 360 * Math.round((defaultCenter[1] - lon) / 360);
   };
 
   // Build coordinates for historical observed track
@@ -505,6 +512,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
         center={defaultCenter}
         zoom={selectedCyclone ? 5 : 4}
         scrollWheelZoom={true}
+        maxBoundsViscosity={1}
         className="w-full h-full"
       >
         <LimitZoomOut />
@@ -670,7 +678,7 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
           return (
             <Marker
               key={cyclone.id}
-              position={[current.lat, current.lon]}
+              position={[current.lat, trackLon(current.lon)]}
               icon={createStormIcon(current.category, isSelected)}
               eventHandlers={{
                 click: () => onSelectCyclone && onSelectCyclone(cyclone),
