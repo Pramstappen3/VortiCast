@@ -168,6 +168,7 @@ export const App: React.FC = () => {
               cyclones={cyclones}
               selectedCyclone={selectedCyclone}
               onSelectCyclone={handleSelectCyclone}
+              onOpenStorm={handleOpenStorm}
               onRefresh={() => loadData(true)}
               isRefreshing={isRefreshing}
             />
