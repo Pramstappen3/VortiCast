@@ -15,7 +15,6 @@ interface CycloneAnalysisPageProps {
   selectedCyclone: Cyclone | null;
   onSelectCyclone: (c: Cyclone) => void;
   prediction: PredictionRun | null;
-  windUnit: 'kt' | 'kmh' | 'mph';
 }
 
 export const CycloneAnalysisPage: React.FC<CycloneAnalysisPageProps> = ({
@@ -23,7 +22,6 @@ export const CycloneAnalysisPage: React.FC<CycloneAnalysisPageProps> = ({
   selectedCyclone,
   onSelectCyclone,
   prediction,
-  windUnit,
 }) => {
   const [overview, setOverview] = useState<Awaited<ReturnType<typeof cycloneService.getAnalyticsOverview>> | null>(null);
   const [frequency, setFrequency] = useState<Awaited<ReturnType<typeof cycloneService.getCycloneFrequency>> | null>(null);
@@ -115,16 +113,16 @@ export const CycloneAnalysisPage: React.FC<CycloneAnalysisPageProps> = ({
           <Card className="p-3 bg-navy-900/90 border-slate-800">
             <span className="text-[10px] uppercase font-semibold text-slate-400 block mb-1">Peak Recorded Wind</span>
             <div className="text-lg font-mono font-bold text-rose-400">
-              {overview.max_recorded_wind_kts !== null ? `${overview.max_recorded_wind_kts} kts` : 'N/A'}
+              {formatWindSpeed(overview.max_recorded_wind_kts)}
             </div>
             <span className="text-[11px] text-slate-500">
-              Avg: {overview.avg_recorded_wind_kts !== null ? `${overview.avg_recorded_wind_kts} kts` : 'N/A'}
+              Avg: {formatWindSpeed(overview.avg_recorded_wind_kts, 1)}
             </span>
           </Card>
           <Card className="p-3 bg-navy-900/90 border-slate-800">
             <span className="text-[10px] uppercase font-semibold text-slate-400 block mb-1">Selected Storm</span>
             <div className="text-lg font-mono font-bold text-amber-400">
-              {selectedCyclone?.current ? formatWindSpeed(selectedCyclone.current.windSpeedKnots, windUnit) : 'N/A'}
+              {selectedCyclone?.current ? formatWindSpeed(selectedCyclone.current.windSpeedKnots) : 'N/A'}
             </div>
             <span className="text-[11px] text-slate-500">
               {selectedCyclone?.current ? formatPressure(selectedCyclone.current.centralPressureHpa) : 'N/A'}
@@ -181,8 +179,8 @@ export const CycloneAnalysisPage: React.FC<CycloneAnalysisPageProps> = ({
                     <td className="py-2 pr-4 font-mono">{c.observation_count}</td>
                     <td className="py-2 pr-4 font-mono">{c.duration_hours} h</td>
                     <td className="py-2 pr-4 font-mono">{c.track_displacement_km} km</td>
-                    <td className="py-2 pr-4 font-mono">{c.max_wind_kts !== null ? `${c.max_wind_kts} ${c.wind_speed_unit}` : 'N/A'}</td>
-                    <td className="py-2 font-mono">{c.min_pressure_mb !== null ? `${c.min_pressure_mb} mb` : 'N/A'}</td>
+                    <td className="py-2 pr-4 font-mono">{formatWindSpeed(c.max_wind_kts)}</td>
+                    <td className="py-2 font-mono">{formatPressure(c.min_pressure_mb)}</td>
                   </tr>
                 ))}
               </tbody>

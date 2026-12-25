@@ -1,4 +1,5 @@
 import { CycloneCategory } from '../types/cyclone';
+import { pressureLabel, windLabel, windValue } from './units';
 
 export function formatCoordinates(lat: number, lon: number): string {
   const latStr = `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? 'N' : 'S'}`;
@@ -6,15 +7,9 @@ export function formatCoordinates(lat: number, lon: number): string {
   return `${latStr}, ${lonStr}`;
 }
 
-export function formatWindSpeed(knots: number | null | undefined, unit: 'kt' | 'kmh' | 'mph' = 'kt'): string {
+export function formatWindSpeed(knots: number | null | undefined, digits = 0): string {
   if (knots === undefined || knots === null) return 'N/A';
-  if (unit === 'kmh') {
-    return `${Math.round(knots * 1.852)} km/h`;
-  }
-  if (unit === 'mph') {
-    return `${Math.round(knots * 1.15078)} mph`;
-  }
-  return `${knots} kt`;
+  return `${windValue(knots, digits)} ${windLabel()}`;
 }
 
 export function formatTrackError(km?: number): string {
@@ -41,7 +36,7 @@ export function compassDirection(
 
 export function formatPressure(hpa?: number | null): string {
   if (hpa === undefined || hpa === null) return 'N/A';
-  return `${hpa} hPa`;
+  return `${hpa} ${pressureLabel()}`;
 }
 
 /** India Meteorological Department (IMD) scale, used for storms in every basin. */

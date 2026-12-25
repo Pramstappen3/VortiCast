@@ -16,7 +16,6 @@ interface TrackPredictionPageProps {
   selectedCyclone: Cyclone | null;
   onSelectCyclone: (c: Cyclone) => void;
   prediction: PredictionRun | null;
-  windUnit: 'kt' | 'kmh' | 'mph';
   onPredictionGenerated?: () => Promise<void> | void;
 }
 
@@ -25,7 +24,6 @@ export const TrackPredictionPage: React.FC<TrackPredictionPageProps> = ({
   selectedCyclone,
   onSelectCyclone,
   prediction,
-  windUnit,
 }) => {
   const [showCone, setShowCone] = useState(true);
   const [showHistory, setShowHistory] = useState(true);
@@ -156,7 +154,7 @@ export const TrackPredictionPage: React.FC<TrackPredictionPageProps> = ({
                       <span className="text-[10px] text-slate-500">{formatTrackError(pt.uncertaintyRadiusKm)}</span>
                     </div>
                     <div className="text-xs font-semibold mt-1 truncate text-slate-200">
-                      {formatWindSpeed(pt.windSpeedKnots, windUnit)}
+                      {formatWindSpeed(pt.windSpeedKnots)}
                     </div>
                   </button>
                 );
@@ -187,7 +185,7 @@ export const TrackPredictionPage: React.FC<TrackPredictionPageProps> = ({
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-slate-400">Estimated Wind Speed:</span>
-                      <span className="font-mono font-bold text-rose-300">{formatWindSpeed(activePoint.windSpeedKnots, windUnit)}</span>
+                      <span className="font-mono font-bold text-rose-300">{formatWindSpeed(activePoint.windSpeedKnots)}</span>
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-slate-400">Estimated Pressure:</span>

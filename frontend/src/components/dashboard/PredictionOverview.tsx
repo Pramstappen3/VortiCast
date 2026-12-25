@@ -19,6 +19,7 @@ import {
   formatIsoDate,
   getCategoryBadgeStyle 
 } from '../../utils/formatters';
+import { windText } from '../../utils/units';
 import { getIntensityTrend } from '../../utils/intensityTrend';
 
 const TREND_STYLE = {
@@ -30,13 +31,11 @@ const TREND_STYLE = {
 interface PredictionOverviewProps {
   prediction: PredictionRun | null;
   cyclone: Cyclone | null;
-  windUnit?: 'kt' | 'kmh' | 'mph';
 }
 
 export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
   prediction,
   cyclone,
-  windUnit = 'kt',
 }) => {
   if (!cyclone) {
     return (
@@ -128,10 +127,10 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
             <div className="flex-1 min-w-[16rem] text-xs text-slate-300">
               <p>
                 Next 24 hours: forecast wind change {trend.changeKts > 0 ? '+' : ''}
-                {formatWindSpeed(trend.changeKts, windUnit)}.
+                {formatWindSpeed(trend.changeKts, 1)}.
               </p>
               <p className="text-[11px] text-slate-400">
-                &ldquo;{trend.name}&rdquo; means the {trend.meaning}. It was right {trend.hitRatePercent}% of the time on
+                &ldquo;{trend.name}&rdquo; means the {windText(trend.meaning)}. It was right {trend.hitRatePercent}% of the time on
                 storms the model had not seen.
               </p>
             </div>
@@ -159,7 +158,7 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
                   <div key={idx} className="flex items-start gap-2 text-amber-200 text-[11px]">
                     <AlertTriangle className="h-3.5 w-3.5 text-amber-400 shrink-0 mt-0.5" />
                     <span>
-                      <strong>[{w.severity}] {w.code}:</strong> {w.message}
+                      <strong>[{w.severity}] {w.code}:</strong> {windText(w.message)}
                     </span>
                   </div>
                 ))}
@@ -209,7 +208,7 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
                       {cyclone.current.category}
                     </span>
                   </td>
-                  <td className="py-2.5 px-3 font-bold text-amber-300">{formatWindSpeed(cyclone.current.windSpeedKnots, windUnit)}</td>
+                  <td className="py-2.5 px-3 font-bold text-amber-300">{formatWindSpeed(cyclone.current.windSpeedKnots)}</td>
                   <td className="py-2.5 px-3 text-slate-300">{formatPressure(cyclone.current.centralPressureHpa)}</td>
                   <td className="py-2.5 px-3 text-right text-slate-500">Observed</td>
                 </tr>
@@ -229,7 +228,7 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
                         {pt.intensityCategory}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 font-bold text-slate-100">{formatWindSpeed(pt.windSpeedKnots, windUnit)}</td>
+                    <td className="py-2.5 px-3 font-bold text-slate-100">{formatWindSpeed(pt.windSpeedKnots)}</td>
                     <td className="py-2.5 px-3 text-slate-300">{formatPressure(pt.centralPressureHpa)}</td>
                     <td className="py-2.5 px-3 text-right text-cyan-400 font-semibold">
                       {formatTrackError(pt.uncertaintyRadiusKm)}

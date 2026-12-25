@@ -9,17 +9,17 @@ import {
   Check
 } from 'lucide-react';
 import { apiConfig } from '../services/api';
+import { Units } from '../utils/units';
 
 interface SettingsPageProps {
-  windUnit: 'kt' | 'kmh' | 'mph';
-  setWindUnit: (u: 'kt' | 'kmh' | 'mph') => void;
+  units: Units;
+  onChangeUnits: (units: Units) => void;
 }
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
-  windUnit,
-  setWindUnit,
+  units,
+  onChangeUnits,
 }) => {
-  const [pressureUnit, setPressureUnit] = useState<'hpa' | 'mb'>('hpa');
   const [mockMode, setMockMode] = useState(apiConfig.useMock);
   const [apiUrl, setApiUrl] = useState(apiConfig.baseUrl);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -56,7 +56,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       <Card>
         <CardHeader
           title="Meteorological Measurement Units"
-          subtitle="Define units for wind speed velocities and atmospheric barometry"
+          subtitle="Changes apply to every page right away and are kept in this browser"
           icon={<Wind className="h-5 w-5 text-cyan-400" />}
         />
         <CardContent className="space-y-4">
@@ -70,9 +70,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               {(['kt', 'kmh', 'mph'] as const).map((unit) => (
                 <button
                   key={unit}
-                  onClick={() => setWindUnit(unit)}
+                  onClick={() => onChangeUnits({ ...units, wind: unit })}
                   className={`text-xs px-3 py-1.5 rounded-lg border font-mono transition-colors ${
-                    windUnit === unit
+                    units.wind === unit
                       ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300 font-bold'
                       : 'bg-navy-950 border-slate-800 text-slate-400 hover:border-slate-700'
                   }`}
@@ -87,15 +87,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <span className="text-xs font-semibold text-slate-200">Barometric Pressure</span>
-              <p className="text-[11px] text-slate-400">Atmospheric pressure scale for central cyclone fixes</p>
+              <p className="text-[11px] text-slate-400">1 hPa equals 1 mb, so only the name of the unit changes</p>
             </div>
             <div className="flex items-center gap-2">
               {(['hpa', 'mb'] as const).map((unit) => (
                 <button
                   key={unit}
-                  onClick={() => setPressureUnit(unit)}
+                  onClick={() => onChangeUnits({ ...units, pressure: unit })}
                   className={`text-xs px-3 py-1.5 rounded-lg border font-mono transition-colors ${
-                    pressureUnit === unit
+                    units.pressure === unit
                       ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300 font-bold'
                       : 'bg-navy-950 border-slate-800 text-slate-400 hover:border-slate-700'
                   }`}

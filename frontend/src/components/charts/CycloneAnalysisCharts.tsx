@@ -16,12 +16,15 @@ import { PredictionRun } from '../../types/prediction';
 import { Card, CardHeader, CardContent } from '../ui/Card';
 import { Wind, Gauge } from 'lucide-react';
 import { formatIsoDate } from '../../utils/formatters';
+import { pressureLabel, windLabel, windValue } from '../../utils/units';
 import { theme } from '../../config/theme';
 
 interface CycloneAnalysisChartsProps {
   cyclone: Cyclone | null;
   prediction: PredictionRun | null;
 }
+
+const chartWind = (knots: number | null | undefined): number | null => (knots == null ? null : windValue(knots));
 
 // Custom dark theme tooltip for Recharts
 const CustomChartTooltip = ({ active, payload, label }: any) => {
@@ -60,7 +63,7 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
   const combinedTimelineData = [
     ...(cyclone.history || []).map((h) => ({
       epoch: formatIsoDate(h.timestamp),
-      observedWind: h.windSpeedKnots,
+      observedWind: chartWind(h.windSpeedKnots),
       predictedWind: null,
       observedPressure: h.centralPressureHpa,
       predictedPressure: null,
@@ -71,8 +74,8 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
       ? [
           {
             epoch: 'Current Fix',
-            observedWind: cyclone.current.windSpeedKnots ?? null,
-            predictedWind: cyclone.current.windSpeedKnots ?? null,
+            observedWind: chartWind(cyclone.current.windSpeedKnots),
+            predictedWind: chartWind(cyclone.current.windSpeedKnots),
             observedPressure: cyclone.current.centralPressureHpa ?? null,
             predictedPressure: cyclone.current.centralPressureHpa ?? null,
             type: 'Junction',
@@ -83,7 +86,7 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
     ...(prediction?.points || []).map((p) => ({
       epoch: `+${p.leadTimeHours}h (${formatIsoDate(p.validTime)})`,
       observedWind: null,
-      predictedWind: p.windSpeedKnots,
+      predictedWind: chartWind(p.windSpeedKnots),
       observedPressure: null,
       predictedPressure: p.centralPressureHpa,
       type: 'Predicted',
@@ -96,7 +99,7 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
       <Card>
         <CardHeader
           title="Wind Speed Trajectory (Observed vs Predicted)"
-          subtitle={hasForecast ? 'Sustained wind in knots' : 'Sustained wind in knots; no AI forecast for this storm yet'}
+          subtitle={hasForecast ? `Sustained wind in ${windLabel()}` : `Sustained wind in ${windLabel()}; no AI forecast for this storm yet`}
           icon={<Wind className="h-5 w-5 text-rose-400" />}
         />
         <CardContent>
@@ -127,7 +130,7 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
                   strokeWidth={2}
                   fillOpacity={1}
                   fill="url(#observedWindGrad)"
-                  unit="kt"
+                  unit={windLabel()}
                 />
                 {hasForecast && (
                   <Area
@@ -140,7 +143,7 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
                     strokeDasharray="4 4"
                     fillOpacity={1}
                     fill="url(#predictedWindGrad)"
-                    unit="kt"
+                    unit={windLabel()}
                   />
                 )}
               </AreaChart>
@@ -152,7 +155,7 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
       {/* 2. Central Barometric Pressure Evolution */}
       <Card>
         <CardHeader
-          title="Minimum Central Pressure (hPa)"
+          title={`Minimum Central Pressure (${pressureLabel()})`}
           subtitle="Observed only; the models do not forecast pressure"
           icon={<Gauge className="h-5 w-5 text-cyan-400" />}
         />
@@ -173,7 +176,7 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
                   stroke={theme.pressure}
                   strokeWidth={2}
                   dot={{ r: 3, fill: theme.sheet }}
-                  unit="hPa"
+                  unit={pressureLabel()}
                 />
                 {prediction?.points.some((p) => p.centralPressureHpa !== undefined) && (
                   <Line 
@@ -185,7 +188,7 @@ export const CycloneAnalysisCharts: React.FC<CycloneAnalysisChartsProps> = ({
                     strokeWidth={2}
                     strokeDasharray="5 5"
                     dot={{ r: 3, fill: theme.sheet }}
-                    unit="hPa"
+                    unit={pressureLabel()}
                   />
                 )}
               </LineChart>

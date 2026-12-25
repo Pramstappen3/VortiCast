@@ -28,6 +28,7 @@ import {
   validateGibsSelection,
 } from '../../config/gibsLayers';
 import { AlertTriangle, Satellite, Loader2, SlidersHorizontal } from 'lucide-react';
+import { windLabel, windValue } from '../../utils/units';
 import { theme } from '../../config/theme';
 import { FilledTileLayer } from './FilledTileLayer';
 
@@ -72,6 +73,9 @@ const LimitZoomOut: React.FC = () => {
   }, [map]);
   return null;
 };
+
+// Wind range of a storm class, up to but not including the next class
+const windRange = (from: number, next: number) => `${windValue(from)}–${windValue(next) - 1}`;
 
 // Custom SVG icon generator for storm center
 const createStormIcon = (category: string, isSelected: boolean) => {
@@ -487,23 +491,23 @@ export const CycloneMap: React.FC<CycloneMapProps> = ({
           </div>
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-purple-400"></span>
-            <span>Super Cyclonic (120+ kt)</span>
+            <span>Super Cyclonic ({windValue(120)}+ {windLabel()})</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
-            <span>Extremely Severe (90–119)</span>
+            <span>Extremely Severe ({windRange(90, 120)})</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-orange-400"></span>
-            <span>Very Severe (64–89)</span>
+            <span>Very Severe ({windRange(64, 90)})</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-            <span>Severe Cyclonic (48–63)</span>
+            <span>Severe Cyclonic ({windRange(48, 64)})</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-            <span>Cyclonic Storm (34–47)</span>
+            <span>Cyclonic Storm ({windRange(34, 48)})</span>
           </div>
         </div>
       </div>
