@@ -3,7 +3,7 @@ import { CycloneSummaryStats } from '../../types/cyclone';
 import { Card } from '../ui/Card';
 import { Skeleton } from '../ui/Skeleton';
 import { Wind, Activity, Clock, ShieldCheck } from 'lucide-react';
-import { formatIsoDate } from '../../utils/formatters';
+import { formatIsoDate, formatWindSpeed } from '../../utils/formatters';
 
 interface SummaryCardsProps {
   stats: CycloneSummaryStats | null;
@@ -43,7 +43,7 @@ export const SummaryCards: React.FC<SummaryCardsProps> = ({ stats, loading }) =>
     },
     {
       title: 'Strongest Recorded Wind',
-      value: `${stats.strongestWindKnots} kt`,
+      value: formatWindSpeed(stats.strongestWindKnots),
       subtext: stats.strongestStormName,
       icon: Wind,
       iconColor: 'text-rose-400',

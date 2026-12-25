@@ -8,7 +8,8 @@ import {
   Clock, 
   HelpCircle
 } from 'lucide-react';
-import { formatCoordinates, formatWindSpeed, formatIsoDate } from '../../utils/formatters';
+import { formatCoordinates, formatPressure, formatWindSpeed, formatIsoDate } from '../../utils/formatters';
+import { windText } from '../../utils/units';
 
 interface RecentPredictionUpdatesProps {
   updates: PredictionUpdateDelta[];
@@ -81,7 +82,7 @@ export const RecentPredictionUpdates: React.FC<RecentPredictionUpdatesProps> = (
                         {update.previousPrediction.centralPressureHpa !== undefined && (
                           <div className="flex justify-between">
                             <span className="text-slate-400 font-sans">Pressure:</span>
-                            <span>{update.previousPrediction.centralPressureHpa} hPa</span>
+                            <span>{formatPressure(update.previousPrediction.centralPressureHpa)}</span>
                           </div>
                         )}
                       </div>
@@ -99,7 +100,8 @@ export const RecentPredictionUpdates: React.FC<RecentPredictionUpdatesProps> = (
                           </span>
                           <span className="text-slate-500">•</span>
                           <span className={isIntensityUp ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold'}>
-                            {isIntensityUp ? `+${update.intensityShiftKnots}` : update.intensityShiftKnots} kt
+                            {isIntensityUp ? '+' : ''}
+                            {formatWindSpeed(update.intensityShiftKnots, 1)}
                           </span>
                         </div>
                       </div>
@@ -117,7 +119,7 @@ export const RecentPredictionUpdates: React.FC<RecentPredictionUpdatesProps> = (
                         {update.updatedPrediction.centralPressureHpa !== undefined && (
                           <div className="flex justify-between">
                             <span className="text-slate-400 font-sans">Pressure:</span>
-                            <span>{update.updatedPrediction.centralPressureHpa} hPa</span>
+                            <span>{formatPressure(update.updatedPrediction.centralPressureHpa)}</span>
                           </div>
                         )}
                       </div>
@@ -132,7 +134,7 @@ export const RecentPredictionUpdates: React.FC<RecentPredictionUpdatesProps> = (
                       </span>
                       {hasExplanation ? (
                         <p className="text-slate-300 leading-relaxed bg-navy-900/40 p-2.5 rounded-lg border border-slate-800/60">
-                          {update.explanation}
+                          {windText(update.explanation!)}
                         </p>
                       ) : (
                         <div className="flex items-center gap-2 text-slate-400 italic bg-navy-900/20 p-2.5 rounded-lg border border-slate-800/40">
@@ -169,7 +171,7 @@ export const RecentPredictionUpdates: React.FC<RecentPredictionUpdatesProps> = (
                       {update.limitations && update.limitations.length > 0 && (
                         <ul className="mt-2 list-disc pl-4 text-[11px] text-slate-400 space-y-0.5">
                           {update.limitations.map((lim, idx) => (
-                            <li key={idx}>{lim}</li>
+                            <li key={idx}>{windText(lim)}</li>
                           ))}
                         </ul>
                       )}

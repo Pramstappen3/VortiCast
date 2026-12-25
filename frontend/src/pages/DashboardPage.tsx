@@ -18,7 +18,6 @@ interface DashboardPageProps {
   currentPrediction: PredictionRun | null;
   predictionUpdates: PredictionUpdateDelta[];
   loading: boolean;
-  windUnit: 'kt' | 'kmh' | 'mph';
 }
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({
@@ -29,7 +28,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   currentPrediction,
   predictionUpdates,
   loading,
-  windUnit,
 }) => {
   return (
     <div className="space-y-6">
@@ -65,7 +63,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <div className="lg:col-span-4">
           <SelectedCycloneDetails
             cyclone={selectedCyclone}
-            windUnit={windUnit}
           />
         </div>
       </div>
@@ -77,7 +74,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <PredictionOverview
           prediction={currentPrediction}
           cyclone={selectedCyclone}
-          windUnit={windUnit}
         />
       </div>
 

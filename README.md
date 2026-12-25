@@ -24,7 +24,7 @@
 - **Immutable Forecast Versioning:** Every prediction is versioned with issuance timestamps, forecast horizon, and input observation snapshot provenance.
 - **Explainable Forecast Differences:** Quantifies track shifts (in kilometers via great-circle geodesic calculation), wind speed differences, changed input features, and version updates between successive forecast runs, coupled with honest scientific limitations to prevent unsupported causal claims.
 - **Experimental Satellite Classification:** EfficientNetB0 T-number classification of uploaded satellite images, with admin-only upload and analysis history. Not validated for operational use (see Section 6).
-- **Admin-Only Management:** Administrators sign in to manage cyclones, satellite imagery, user accounts, and audit logs. Public users can view data without signing in.
+- **Admin-Only Management:** Administrators sign in to manage cyclones and satellite imagery. Public users can view data without signing in.
 
 ---
 
@@ -226,6 +226,17 @@ VortiCast ingests historical best-track data from **NOAA IBTrACS** ([NOAA NCEI I
 The sync sends batches to `POST /api/v1/internal/ingestion/storms`. Ingestion is disabled until `VORTICAST_INTERNAL_IMPORT_TOKEN` is set on the backend. Re-running it does not duplicate observations: existing ones are matched by timestamp and source. Past runs are listed at `GET /api/v1/internal/ingestion/runs`.
 
 The raw and processed CSVs under `ml/data/` are not in git, so a fresh clone must run steps 1 and 2 first.
+
+### Ocean data
+The Env Analytics page shows the sea surface temperature (NOAA OISST v2.1) and ocean heat (NOAA AOML TCHP) under each storm. The forecast models do not use them. To load them for the stored storms:
+```bash
+docker exec vorticast-postgres sh -c 'psql -tA -F, -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select s.id, s.external_id, extract(epoch from o.timestamp_utc)::bigint, o.latitude, o.longitude from observations o join storms s on s.id = o.storm_id order by o.timestamp_utc"' > track_points.csv
+cd ml
+python -m src.preprocessing.load_ocean_data fetch sst ../track_points.csv ocean_work    # about 10 minutes
+python -m src.preprocessing.load_ocean_data fetch tchp ../track_points.csv ocean_work   # about 20 minutes
+python -m src.preprocessing.load_ocean_data load ../track_points.csv ocean_work         # needs VORTICAST_INTERNAL_IMPORT_TOKEN
+```
+Each position gets the newest daily value from before its time. When the data was loaded in December 2026, NOAA's ocean heat data ended on 9 September 2026, so later storms have none. Run the steps again after adding storms.
 
 ---
 

@@ -4,6 +4,8 @@ import { Sidebar } from './Sidebar';
 import { TopNav } from './TopNav';
 import { ChatPanel } from '../chat/ChatPanel';
 import { Cyclone } from '../../types/cyclone';
+import { PredictionUpdateDelta } from '../../types/prediction';
+import { AuthUser } from '../../services/authService';
 
 interface LayoutProps {
   cyclones: Cyclone[];
@@ -12,6 +14,9 @@ interface LayoutProps {
   onOpenStorm: (id: string) => Promise<void>;
   onRefresh?: () => void;
   isRefreshing?: boolean;
+  connected: boolean;
+  updates: PredictionUpdateDelta[];
+  user: AuthUser | null;
 }
 
 export const Layout: React.FC<LayoutProps> = ({
@@ -21,6 +26,9 @@ export const Layout: React.FC<LayoutProps> = ({
   onOpenStorm,
   onRefresh,
   isRefreshing,
+  connected,
+  updates,
+  user,
 }) => {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
@@ -41,6 +49,9 @@ export const Layout: React.FC<LayoutProps> = ({
           onSelectCyclone={onSelectCyclone}
           onRefresh={onRefresh}
           isRefreshing={isRefreshing}
+          connected={connected}
+          updates={updates}
+          user={user}
         />
 
         <main className="flex-1 p-4 lg:p-6 overflow-y-auto">

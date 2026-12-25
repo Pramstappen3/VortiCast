@@ -23,6 +23,13 @@ public interface EnvironmentalObservationRepository extends JpaRepository<Enviro
     List<EnvironmentalObservation> findByDatasetIdAndValidTimeUtcIn(Integer datasetId, Collection<Instant> validTimes);
     Page<EnvironmentalObservation> findByDatasetIdOrderByValidTimeUtcAsc(Integer datasetId, Pageable pageable);
     long countByDatasetId(Integer datasetId);
+
+    record Reading(Instant time, Double value, String units) {}
+
+    /** All values of a dataset without the rest of the entity, for statistics. */
+    @Query("SELECT new com.vorticast.repository.EnvironmentalObservationRepository$Reading(e.validTimeUtc, e.value, e.units) "
+        + "FROM EnvironmentalObservation e WHERE e.dataset.id = :datasetId")
+    List<Reading> findReadings(@Param("datasetId") Integer datasetId);
     List<EnvironmentalObservation> findByStormIdOrderByValidTimeUtcAsc(Integer stormId);
 
     @Query("""

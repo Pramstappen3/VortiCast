@@ -19,6 +19,7 @@ import { cycloneService } from './services/cycloneService';
 import { predictionService } from './services/predictionService';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { Button } from './components/ui/Button';
+import { Units, getUnits, saveUnits } from './utils/units';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 
 export const App: React.FC = () => {
@@ -42,7 +43,11 @@ export const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   // User preferences
-  const [windUnit, setWindUnit] = useState<'kt' | 'kmh' | 'mph'>('kt');
+  const [units, setUnits] = useState<Units>(getUnits);
+  const changeUnits = (next: Units) => {
+    saveUnits(next);
+    setUnits(next);
+  };
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
 
   useEffect(() => {
@@ -83,8 +88,8 @@ export const App: React.FC = () => {
       // 3. If a cyclone is selected, load its trajectory prediction and updates
       if (current) {
         const [predRes, updatesRes] = await Promise.all([
-          predictionService.getPredictionForCyclone(current.id),
-          predictionService.getRecentPredictionUpdates(current.id),
+          predictionService.getPredictionForCyclone(current.id, current.name),
+          predictionService.getRecentPredictionUpdates(current.id, current.name),
         ]);
         if (selectedId.current !== current.id) return;
         setCurrentPrediction(predRes);
@@ -112,8 +117,8 @@ export const App: React.FC = () => {
     setSelectedCyclone(cyclone);
     try {
       const [pred, updates] = await Promise.all([
-        predictionService.getPredictionForCyclone(cyclone.id),
-        predictionService.getRecentPredictionUpdates(cyclone.id),
+        predictionService.getPredictionForCyclone(cyclone.id, cyclone.name),
+        predictionService.getRecentPredictionUpdates(cyclone.id, cyclone.name),
       ]);
       if (selectedId.current !== cyclone.id) return;
       setCurrentPrediction(pred);
@@ -171,6 +176,9 @@ export const App: React.FC = () => {
               onOpenStorm={handleOpenStorm}
               onRefresh={() => loadData(true)}
               isRefreshing={isRefreshing}
+              connected={!error}
+              updates={predictionUpdates}
+              user={authUser}
             />
           }
         >
@@ -185,7 +193,6 @@ export const App: React.FC = () => {
                 currentPrediction={currentPrediction}
                 predictionUpdates={predictionUpdates}
                 loading={loading}
-                windUnit={windUnit}
               />
             }
           />
@@ -194,7 +201,6 @@ export const App: React.FC = () => {
             element={
               <LiveCyclonesPage
                 onOpenStorm={handleOpenStorm}
-                windUnit={windUnit}
               />
             }
           />
@@ -206,7 +212,6 @@ export const App: React.FC = () => {
                 selectedCyclone={selectedCyclone}
                 onSelectCyclone={handleSelectCyclone}
                 prediction={currentPrediction}
-                windUnit={windUnit}
                 onPredictionGenerated={() => loadData(true)}
               />
             }
@@ -219,7 +224,6 @@ export const App: React.FC = () => {
                 selectedCyclone={selectedCyclone}
                 onSelectCyclone={handleSelectCyclone}
                 prediction={currentPrediction}
-                windUnit={windUnit}
               />
             }
           />
@@ -249,8 +253,8 @@ export const App: React.FC = () => {
             path="/settings"
             element={
               <SettingsPage
-                windUnit={windUnit}
-                setWindUnit={setWindUnit}
+                units={units}
+                onChangeUnits={changeUnits}
               />
             }
           />

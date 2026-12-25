@@ -19,12 +19,10 @@ type SortField = 'name' | 'wind' | 'pressure' | 'lastSeen';
 
 interface LiveCyclonesPageProps {
   onOpenStorm: (id: string) => Promise<void>;
-  windUnit: 'kt' | 'kmh' | 'mph';
 }
 
 export const LiveCyclonesPage: React.FC<LiveCyclonesPageProps> = ({
   onOpenStorm,
-  windUnit,
 }) => {
   const navigate = useNavigate();
   const [storms, setStorms] = useState<HistoricalCycloneArchiveRecord[]>([]);
@@ -226,7 +224,7 @@ export const LiveCyclonesPage: React.FC<LiveCyclonesPageProps> = ({
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-cyan-300 font-bold">
-                        {formatWindSpeed(cyclone.maxWindKnots, windUnit)}
+                        {formatWindSpeed(cyclone.maxWindKnots)}
                       </td>
                       <td className="py-3.5 px-4 text-slate-300">
                         {formatPressure(cyclone.minPressureHpa)}

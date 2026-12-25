@@ -1,12 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { 
   Menu, 
   Radio, 
   Bell, 
-  RefreshCw
+  RefreshCw,
+  LogIn
 } from 'lucide-react';
 import { Cyclone } from '../../types/cyclone';
+import { PredictionUpdateDelta } from '../../types/prediction';
+import { AuthUser } from '../../services/authService';
 import { apiConfig } from '../../services/api';
+import { formatWindSpeed } from '../../utils/formatters';
 
 interface TopNavProps {
   onOpenMobileSidebar: () => void;
@@ -15,6 +20,9 @@ interface TopNavProps {
   onSelectCyclone: (c: Cyclone) => void;
   onRefresh?: () => void;
   isRefreshing?: boolean;
+  connected: boolean;
+  updates: PredictionUpdateDelta[];
+  user: AuthUser | null;
 }
 
 export const TopNav: React.FC<TopNavProps> = ({
@@ -24,7 +32,22 @@ export const TopNav: React.FC<TopNavProps> = ({
   onSelectCyclone,
   onRefresh,
   isRefreshing,
+  connected,
+  updates,
+  user,
 }) => {
+  // A refresh often takes a moment only and changes nothing, so say when it is done.
+  const [refreshDone, setRefreshDone] = useState(false);
+  const wasRefreshing = useRef(false);
+  useEffect(() => {
+    const finished = wasRefreshing.current && !isRefreshing;
+    wasRefreshing.current = Boolean(isRefreshing);
+    if (!finished) return;
+    setRefreshDone(true);
+    const timer = setTimeout(() => setRefreshDone(false), 2500);
+    return () => clearTimeout(timer);
+  }, [isRefreshing]);
+
   const [currentUtcTime, setCurrentUtcTime] = useState<string>('');
 
   useEffect(() => {
@@ -69,7 +92,7 @@ export const TopNav: React.FC<TopNavProps> = ({
               {cyclones.map((c) => {
                 const windLabel =
                   c.current?.windSpeedKnots != null
-                    ? `${c.current.windSpeedKnots}kt`
+                    ? formatWindSpeed(c.current.windSpeedKnots)
                     : 'Wind data unavailable';
                 return (
                   <option key={c.id} value={c.id} className="bg-navy-900 text-slate-100">
@@ -90,14 +113,20 @@ export const TopNav: React.FC<TopNavProps> = ({
 
       {/* Right controls: Data status indicator, Refresh, Notifications, Profile */}
       <div className="flex items-center gap-3">
-        {/* Data Status Indicator */}
-        <div 
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border bg-navy-950/80 border-slate-800 text-slate-300"
-          title={apiConfig.useMock ? "Connected to Verified Demonstration Benchmark Dataset" : "Live Backend API Pipeline Active"}
+        {/* Data status: text only, it is not a button */}
+        <div
+          className="flex items-center gap-1.5 text-xs text-slate-300 cursor-default"
+          title={
+            apiConfig.useMock
+              ? 'Showing the built-in demonstration data'
+              : connected
+              ? 'The last request to the VortiCast server worked'
+              : 'The last request to the VortiCast server failed'
+          }
         >
-          <Radio className="h-3 w-3 text-emerald-400 animate-pulse" />
-          <span className="hidden sm:inline font-mono text-[11px]">
-            {apiConfig.useMock ? 'DEMO DATASET' : 'BACKEND DATA'}
+          <Radio className={`h-3 w-3 ${connected ? 'text-emerald-400' : 'text-rose-400'}`} />
+          <span className="hidden sm:inline font-mono text-[11px]" role="status">
+            {apiConfig.useMock ? 'Demo data' : !connected ? 'Offline' : refreshDone ? 'Updated just now' : 'Connected'}
           </span>
         </div>
 
@@ -114,26 +143,41 @@ export const TopNav: React.FC<TopNavProps> = ({
           </button>
         )}
 
-        {/* Notification indicator */}
-        <button
+        {/* Forecast changes of the selected storm */}
+        <Link
+          to="/updates"
           className="p-2 text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 rounded-lg relative"
-          title="Cyclone Advisories"
-          aria-label="Advisories"
+          title={
+            updates.length > 0
+              ? `${updates.length} forecast change${updates.length === 1 ? '' : 's'} for ${selectedCyclone?.name ?? 'this storm'}`
+              : 'No forecast changes for this storm'
+          }
+          aria-label="Forecast changes"
         >
           <Bell className="h-4 w-4" />
-          <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500"></span>
-        </button>
+          {updates.length > 0 && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500"></span>}
+        </Link>
 
-        {/* User Profile Placeholder */}
-        <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
-          <div className="h-8 w-8 rounded-full bg-gradient-to-tr from-cyan-600 to-blue-600 flex items-center justify-center text-white text-xs font-semibold shadow">
-            ME
-          </div>
-          <div className="hidden xl:block text-left text-xs">
-            <p className="font-medium text-slate-200 leading-tight">Meteorologist</p>
-            <p className="text-[10px] text-slate-500">Forecaster Node</p>
-          </div>
-        </div>
+        {/* Account */}
+        <Link
+          to={user?.role === 'ADMIN' ? '/admin' : '/login'}
+          className="flex items-center gap-2 pl-3 border-l border-slate-800 text-xs text-slate-300 hover:text-cyan-300"
+          title={user ? `Signed in as ${user.display_name || user.username}` : 'Administrator sign in'}
+        >
+          {user ? (
+            <>
+              <span className="h-8 w-8 rounded-full bg-gradient-to-tr from-cyan-600 to-blue-600 flex items-center justify-center text-white font-semibold">
+                {(user.display_name || user.username).slice(0, 2).toUpperCase()}
+              </span>
+              <span className="hidden xl:block font-medium">{user.display_name || user.username}</span>
+            </>
+          ) : (
+            <>
+              <LogIn className="h-4 w-4" />
+              <span className="hidden sm:inline font-medium">Admin sign in</span>
+            </>
+          )}
+        </Link>
       </div>
     </header>
   );

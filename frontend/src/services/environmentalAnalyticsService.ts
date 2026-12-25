@@ -6,6 +6,7 @@ import {
   EnvironmentalFeatureQualityResponse,
   EnvironmentalGenerationHistoryResponse,
   EnvironmentalVariableAnalyticsResponse,
+  StormOceanPoint,
 } from '../types/environmentalAnalytics';
 
 export const environmentalAnalyticsService = {
@@ -40,6 +41,13 @@ export const environmentalAnalyticsService = {
     return apiGet<CycloneEnvironmentalAnalyticsResponse>(
       `/analytics/environmental/cyclones/${stormId}?include_synthetic=${includeSynthetic}`
     );
+  },
+
+  async getStormOceanPoints(stormId: string | number): Promise<StormOceanPoint[]> {
+    const res = await apiGet<{ items: StormOceanPoint[] }>(
+      `/storms/${stormId}/environmental-features?historical_as_of_mode=true&size=500`
+    );
+    return res.items;
   },
 
   getGenerationHistory(

@@ -21,12 +21,10 @@ import {
 
 interface SelectedCycloneDetailsProps {
   cyclone: Cyclone | null;
-  windUnit?: 'kt' | 'kmh' | 'mph';
 }
 
 export const SelectedCycloneDetails: React.FC<SelectedCycloneDetailsProps> = ({
   cyclone,
-  windUnit = 'kt',
 }) => {
   if (!cyclone) {
     return (
@@ -89,7 +87,7 @@ export const SelectedCycloneDetails: React.FC<SelectedCycloneDetailsProps> = ({
               <span>Max Sustained Wind</span>
             </div>
             <div className="text-sm font-mono font-bold text-rose-300">
-              {formatWindSpeed(cyclone.current.windSpeedKnots, windUnit)}
+              {formatWindSpeed(cyclone.current.windSpeedKnots)}
             </div>
             <div className="text-[10px] text-slate-500 mt-0.5">
               Last recorded value

@@ -36,6 +36,7 @@ import { Button } from '../components/ui/Button';
 import { Skeleton } from '../components/ui/Skeleton';
 import { formatIsoDate } from '../utils/formatters';
 import { theme } from '../config/theme';
+import { StormOceanPanel } from '../components/dashboard/StormOceanPanel';
 
 interface EnvironmentalAnalyticsPageProps {
   cyclones: Cyclone[];
@@ -58,6 +59,8 @@ export const EnvironmentalAnalyticsPage: React.FC<EnvironmentalAnalyticsPageProp
   const [loading, setLoading] = useState(true);
   const [cycloneLoading, setCycloneLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [refreshes, setRefreshes] = useState(0);
 
   const loadAll = async () => {
     setLoading(true);
@@ -127,23 +130,43 @@ export const EnvironmentalAnalyticsPage: React.FC<EnvironmentalAnalyticsPageProp
         <div>
           <h1 className="text-xl font-bold text-slate-100 tracking-tight flex items-center gap-2">
             <Waves className="h-5 w-5 text-cyan-400" />
-            <span>Environmental Analytics (SST & TCHP)</span>
+            <span>Ocean Conditions</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            PostgreSQL-backed coverage, variable distributions, mapping quality, and generation audit metrics (authentic data only).
+            How warm the sea was under each storm, from daily NOAA measurements.
           </p>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={loadAll}
-          disabled={loading}
-          className="flex items-center gap-2"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Storm"
+            className="bg-navy-950 border border-slate-700 text-xs text-slate-200 rounded-lg px-2.5 py-1.5"
+            value={selectedCyclone?.id || ''}
+            onChange={(e) => {
+              const found = cyclones.find((c) => c.id === e.target.value);
+              if (found) onSelectCyclone(found);
+            }}
+          >
+            {cyclones.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name || c.id} ({c.basin})
+              </option>
+            ))}
+          </select>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setRefreshes((n) => n + 1);
+              loadAll();
+            }}
+            disabled={loading}
+            className="flex items-center gap-2"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -155,6 +178,17 @@ export const EnvironmentalAnalyticsPage: React.FC<EnvironmentalAnalyticsPageProp
         </Card>
       )}
 
+      <StormOceanPanel
+        key={refreshes}
+        cyclone={selectedCyclone}
+        heatDataEnd={datasets?.items.find((d) => d.dataset_type === 'TCHP')?.coverage_end_utc ?? null}
+      />
+
+      <details className="group">
+        <summary className="cursor-pointer text-sm font-semibold text-slate-300 hover:text-cyan-300 py-2">
+          Data sources, coverage and quality for all storms
+        </summary>
+        <div className="space-y-6 pt-3">
       {/* Overview KPI Cards */}
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -360,23 +394,7 @@ export const EnvironmentalAnalyticsPage: React.FC<EnvironmentalAnalyticsPageProp
       <Card>
         <CardHeader
           title="Cyclone-Level Environmental Summary"
-          subtitle="Select a storm to inspect engineered SST & TCHP coverage"
-          action={
-            <select
-              className="bg-navy-950 border border-slate-700 text-xs text-slate-200 rounded-lg px-2.5 py-1.5"
-              value={selectedCyclone?.id || ''}
-              onChange={(e) => {
-                const found = cyclones.find((c) => c.id === e.target.value);
-                if (found) onSelectCyclone(found);
-              }}
-            >
-              {cyclones.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name || c.id} ({c.basin})
-                </option>
-              ))}
-            </select>
-          }
+          subtitle="How many positions of the selected storm have ocean data"
         />
         <CardContent className="p-4">
           {cycloneLoading ? (
@@ -526,6 +544,8 @@ export const EnvironmentalAnalyticsPage: React.FC<EnvironmentalAnalyticsPageProp
           </CardContent>
         </Card>
       )}
+        </div>
+      </details>
     </div>
   );
 };

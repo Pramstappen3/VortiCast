@@ -14,7 +14,6 @@ import com.vorticast.dto.response.EnvironmentalVariableAnalyticsResponse.TimePer
 import com.vorticast.dto.response.EnvironmentalVariableAnalyticsResponse.VariableSummary;
 import com.vorticast.entity.EnvironmentalDataset;
 import com.vorticast.entity.EnvironmentalIngestionRun;
-import com.vorticast.entity.EnvironmentalObservation;
 import com.vorticast.entity.Storm;
 import com.vorticast.entity.StormEnvironmentalFeature;
 import com.vorticast.entity.StormEnvironmentalFeatureRun;
@@ -22,6 +21,7 @@ import com.vorticast.exception.ResourceNotFoundException;
 import com.vorticast.repository.EnvironmentalDatasetRepository;
 import com.vorticast.repository.EnvironmentalIngestionRunRepository;
 import com.vorticast.repository.EnvironmentalObservationRepository;
+import com.vorticast.repository.EnvironmentalObservationRepository.Reading;
 import com.vorticast.repository.ObservationRepository;
 import com.vorticast.repository.StormEnvironmentalFeatureRepository;
 import com.vorticast.repository.StormEnvironmentalFeatureRunRepository;
@@ -242,23 +242,19 @@ public class EnvironmentalAnalyticsService {
         List<DatasetVariableComparison> comparisons = new ArrayList<>();
 
         for (EnvironmentalDataset ds : datasets) {
-            List<EnvironmentalObservation> obsList = envObservationRepository
-                .findByDatasetIdOrderByValidTimeUtcAsc(ds.getId(), PageRequest.of(0, 10000))
-                .getContent();
-
             DoubleSummaryStatistics dsStats = new DoubleSummaryStatistics();
             String type = ds.getDatasetType() != null ? ds.getDatasetType().trim().toUpperCase(Locale.ROOT) : "";
 
-            for (EnvironmentalObservation eo : obsList) {
-                Double rawVal = eo.getValue();
+            for (Reading reading : envObservationRepository.findReadings(ds.getId())) {
+                Double rawVal = reading.value();
                 if (rawVal == null || !Double.isFinite(rawVal)) {
                     continue;
                 }
                 dsStats.accept(rawVal);
 
-                String period = MONTH_FMT.format(eo.getValidTimeUtc());
+                String period = MONTH_FMT.format(reading.time());
                 if ("SST".equals(type)) {
-                    Double sstC = toCelsius(rawVal, eo.getUnits());
+                    Double sstC = toCelsius(rawVal, reading.units());
                     if (sstC != null) {
                         sstStats.accept(sstC);
                         sstByMonth.computeIfAbsent(period, k -> new DoubleSummaryStatistics()).accept(sstC);

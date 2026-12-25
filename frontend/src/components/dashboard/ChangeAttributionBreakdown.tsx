@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChangeAttribution } from '../../types/prediction';
+import { windLabel, windValue } from '../../utils/units';
 import { theme } from '../../config/theme';
 
 interface ChangeAttributionBreakdownProps {
@@ -52,7 +53,7 @@ export const ChangeAttributionBreakdown: React.FC<ChangeAttributionBreakdownProp
           <thead className="text-[11px] text-slate-400">
             <tr>
               <th scope="col" className="py-1 pr-3 font-medium">Factor</th>
-              <th scope="col" className="py-1 font-medium" colSpan={2}>Wind change (kt)</th>
+              <th scope="col" className="py-1 font-medium" colSpan={2}>Wind change ({windLabel()})</th>
               <th scope="col" className="py-1 pl-4 font-medium">Track shift</th>
             </tr>
           </thead>
@@ -65,7 +66,7 @@ export const ChangeAttributionBreakdown: React.FC<ChangeAttributionBreakdownProp
                 <tr
                   key={f.factor}
                   className="hover:bg-navy-900/60"
-                  title={`${f.label}: ${signed(f.windChangeKts, 2)} kt, track ${trackShift(f.trackNorthKm, f.trackEastKm)}`}
+                  title={`${f.label}: ${signed(windValue(f.windChangeKts, 2), 2)} ${windLabel()}, track ${trackShift(f.trackNorthKm, f.trackEastKm)}`}
                 >
                   <th scope="row" className="py-1 pr-3 font-normal">
                     {f.label}
@@ -80,7 +81,7 @@ export const ChangeAttributionBreakdown: React.FC<ChangeAttributionBreakdownProp
                       />
                     </div>
                   </td>
-                  <td className="py-1 pl-2 text-right font-mono tabular-nums">{signed(f.windChangeKts)}</td>
+                  <td className="py-1 pl-2 text-right font-mono tabular-nums">{signed(windValue(f.windChangeKts, 2))}</td>
                   <td className="py-1 pl-4 text-slate-300">
                     {trackShift(f.trackNorthKm, f.trackEastKm)}
                   </td>
@@ -93,14 +94,14 @@ export const ChangeAttributionBreakdown: React.FC<ChangeAttributionBreakdownProp
               <tr>
                 <th scope="row" className="py-1 pr-3 font-normal text-slate-400">Rounding and limits</th>
                 <td />
-                <td className="py-1 pl-2 text-right font-mono tabular-nums">{signed(attribution.unattributedWindKts)}</td>
+                <td className="py-1 pl-2 text-right font-mono tabular-nums">{signed(windValue(attribution.unattributedWindKts, 2))}</td>
                 <td />
               </tr>
             )}
             <tr>
               <th scope="row" className="py-1 pr-3 font-semibold">Total change</th>
               <td />
-              <td className="py-1 pl-2 text-right font-mono font-semibold tabular-nums">{signed(totalWindChangeKts)}</td>
+              <td className="py-1 pl-2 text-right font-mono font-semibold tabular-nums">{signed(windValue(totalWindChangeKts, 2))}</td>
               <td />
             </tr>
           </tfoot>

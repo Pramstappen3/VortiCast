@@ -109,7 +109,7 @@ export const predictionService = {
     return apiGet<JavaPredictionComparisonResponse>(`/predictions/${predictionId}/changes`);
   },
 
-  async getPredictionForCyclone(cycloneId: string): Promise<PredictionRun | null> {
+  async getPredictionForCyclone(cycloneId: string, cycloneName: string): Promise<PredictionRun | null> {
     if (apiConfig.useMock) {
       const fallback = MOCK_PREDICTION_RUNS[cycloneId] || null;
       return apiGet<PredictionRun | null>(`/storms/${cycloneId}/predictions/history`, fallback);
@@ -126,7 +126,7 @@ export const predictionService = {
     return {
       id: String(latest.id),
       cycloneId: String(latest.storm_id),
-      cycloneName: `Storm #${latest.storm_id}`,
+      cycloneName,
       modelName: `${trackLabel} | ${intensityLabel}`,
       modelShortCode: latest.model_version ? `v${latest.model_version}` : 'ML',
       issueTime: latest.issued_at_utc,
@@ -178,15 +178,11 @@ export const predictionService = {
     };
   },
 
-  async getRecentPredictionUpdates(cycloneId?: string): Promise<PredictionUpdateDelta[]> {
+  async getRecentPredictionUpdates(cycloneId: string, cycloneName: string): Promise<PredictionUpdateDelta[]> {
     if (apiConfig.useMock) {
-      let fallback = MOCK_PREDICTION_UPDATES;
-      if (cycloneId) {
-        fallback = fallback.filter((u) => u.cycloneId === cycloneId);
-      }
+      const fallback = MOCK_PREDICTION_UPDATES.filter((u) => u.cycloneId === cycloneId);
       return apiGet<PredictionUpdateDelta[]>('/predictions/updates', fallback);
     }
-    if (!cycloneId) return [];
     const history = await this.getPredictionHistory(cycloneId);
     if (history.length < 2) return [];
     const latest = history[history.length - 1];
@@ -196,7 +192,7 @@ export const predictionService = {
       {
         id: String(cmp.current_prediction_id),
         cycloneId,
-        cycloneName: `Storm #${cycloneId}`,
+        cycloneName,
         timestamp: cmp.current_issued_at_utc || latest.issued_at_utc,
         leadTimeTarget: `+${latest.forecast_horizon_hours}h Forecast`,
         previousPrediction: {

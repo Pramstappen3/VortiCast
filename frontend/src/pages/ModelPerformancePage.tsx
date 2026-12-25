@@ -16,11 +16,15 @@ import { formatIsoDate } from '../utils/formatters';
 function isUnavailable(res: LatestEvaluationResponse): res is { available: false; message: string } {
   return 'available' in res && res.available === false;
 }
+import { windLabel, windValue } from '../utils/units';
 
 function fmtMetric(val: number | null | undefined, unit: string, decimals = 2): string {
   if (val === null || val === undefined) return 'N/A';
   return `${val.toFixed(decimals)} ${unit}`;
 }
+
+const fmtWind = (knots: number | null | undefined) =>
+  fmtMetric(knots == null ? knots : windValue(knots, 2), windLabel());
 
 export const ModelPerformancePage: React.FC = () => {
   const [latest, setLatest] = useState<BackendModelEvaluation | null>(null);
@@ -147,10 +151,10 @@ export const ModelPerformancePage: React.FC = () => {
                 <TrendingDown className="h-4 w-4 text-emerald-400" />
               </div>
               <div className="text-2xl font-bold font-mono text-emerald-300">
-                {fmtMetric(latest.intensity_metrics.wind_mae_kts, 'kts')}
+                {fmtWind(latest.intensity_metrics.wind_mae_kts)}
               </div>
               <p className="text-[11px] text-slate-500 mt-1">
-                RMSE: {fmtMetric(latest.intensity_metrics.wind_rmse_kts, 'kts')}
+                RMSE: {fmtWind(latest.intensity_metrics.wind_rmse_kts)}
               </p>
             </Card>
 
@@ -216,7 +220,7 @@ export const ModelPerformancePage: React.FC = () => {
                     <td className="py-2 pr-4">{item.dataset_name} ({item.dataset_split})</td>
                     <td className="py-2 pr-4 font-mono">{item.track_sample_count}/{item.intensity_sample_count}</td>
                     <td className="py-2 pr-4 font-mono">{fmtMetric(item.track_metrics.mean_error_km, 'km')}</td>
-                    <td className="py-2 font-mono">{fmtMetric(item.intensity_metrics.wind_mae_kts, 'kts')}</td>
+                    <td className="py-2 font-mono">{fmtWind(item.intensity_metrics.wind_mae_kts)}</td>
                   </tr>
                 ))}
               </tbody>
