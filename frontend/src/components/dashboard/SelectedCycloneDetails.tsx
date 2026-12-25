@@ -1,7 +1,6 @@
 import React from 'react';
 import { Cyclone } from '../../types/cyclone';
 import { Card, CardHeader, CardContent } from '../ui/Card';
-import { Badge } from '../ui/Badge';
 import { 
   Wind, 
   Compass, 
@@ -128,25 +127,6 @@ export const SelectedCycloneDetails: React.FC<SelectedCycloneDetailsProps> = ({
           <span className="font-mono text-slate-200">
             {formatIsoDate(cyclone.current.timestamp)}
           </span>
-        </div>
-
-        {/* Landfall threat indicator & Regions */}
-        <div className="bg-navy-950/70 p-3 rounded-lg border border-slate-800">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-slate-300">Landfall Assessment</span>
-            {cyclone.landfallThreat === undefined ? (
-              <Badge variant="slate" size="sm">Not Assessed</Badge>
-            ) : cyclone.landfallThreat ? (
-              <Badge variant="rose" size="sm" dot>Threat Imminent</Badge>
-            ) : (
-              <Badge variant="emerald" size="sm">No Threat</Badge>
-            )}
-          </div>
-          <div className="text-xs text-slate-400">
-            {cyclone.affectedRegions.length > 0
-              ? `Affected regions: ${cyclone.affectedRegions.join(', ')}`
-              : 'VortiCast does not predict landfall. Check the forecast track on the map.'}
-          </div>
         </div>
       </CardContent>
     </Card>
