@@ -5,12 +5,13 @@ from pathlib import Path
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-SUPPORTED_MODEL_VERSIONS = frozenset({"1.0.0", "2.0.0", "3.1.0"})
+SUPPORTED_MODEL_VERSIONS = frozenset({"1.0.0", "2.0.0", "3.1.0", "3.2.0"})
 
 MODEL_FILENAMES_BY_VERSION: dict[str, tuple[str, str]] = {
     "1.0.0": ("baseline_track_model.joblib", "baseline_intensity_model.joblib"),
     "2.0.0": ("baseline_track_model_v2.joblib", "baseline_intensity_model_v2.joblib"),
     "3.1.0": ("forecast_v3_1.joblib", "forecast_v3_1.joblib"),  # one file holds the track and the wind models
+    "3.2.0": ("forecast_v3_2.joblib", "forecast_v3_2.joblib"),  # 3.1.0 plus a model for the strengthen/hold/weaken label
 }
 
 MODEL_CHECKSUMS_BY_VERSION: dict[str, tuple[str, str]] = {
@@ -21,6 +22,10 @@ MODEL_CHECKSUMS_BY_VERSION: dict[str, tuple[str, str]] = {
     "2.0.0": (
         "850376f06c6c314a9810d8fcdd8021beece29ce4ff3dfa0abe8b2e92938bd1db",
         "77eaa4a523ccdf9850fc46c54f68ddf1e63808be68a04e855439c8a7122e9cea",
+    ),
+    "3.2.0": (
+        "6a0a894285cab1ea35c58905a24cd1aca8b459d9485d43b6290736fab06c65f4",
+        "6a0a894285cab1ea35c58905a24cd1aca8b459d9485d43b6290736fab06c65f4",
     ),
     "3.1.0": (
         "3711d4c0c9f5457e5bb306c579a1f4be233f1318718303264837d61fd45e4247",
@@ -39,7 +44,7 @@ class Settings(BaseSettings):
     PORT: int = 8001
     API_PREFIX: str = "/ml/v1"
 
-    VORTICAST_MODEL_VERSION: str = "3.1.0"
+    VORTICAST_MODEL_VERSION: str = "3.2.0"
 
     # Default to ../ml/saved_models relative to ml-service/, overridable via env
     MODEL_ARTIFACTS_DIR: str = str(Path(__file__).resolve().parents[2].parent / "ml" / "saved_models")

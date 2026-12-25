@@ -53,6 +53,8 @@ export interface PredictionRun {
   modelShortCode: string; // e.g. 'VC-NET-V2', 'IFS', 'GFS'
   issueTime: string;
   confidenceScore?: number; // only for legacy mock mode
+  /** The model's own label with its chances (version 3.2.0 and later). */
+  intensityLabel?: { name: 'Strengthen' | 'Hold' | 'Weaken'; sure: boolean; chances: Record<string, number>; reasons: string[] };
   points: ForecastPoint[];
   ensembleSpreadKm?: number;
   intelligence?: PredictionIntelligence;

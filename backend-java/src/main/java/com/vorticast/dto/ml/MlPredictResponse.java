@@ -16,7 +16,8 @@ public record MlPredictResponse(
     Map<String, Object> featuresSnapshot,
     Map<String, Map<String, Double>> factorContributions,
     List<String> imputedInputs,
-    Map<String, Object> forecastRanges
+    Map<String, Object> forecastRanges,
+    Map<String, Object> intensityLabel
 ) {
     /** For models without error ranges of their own (v1 and v2). */
     public MlPredictResponse(
@@ -27,7 +28,7 @@ public record MlPredictResponse(
     ) {
         this(predictedLatitude, predictedLongitude, predictedWindSpeedKts, windSpeedUnit, forecastHorizonHours,
             trackModelName, trackModelVersion, intensityModelName, intensityModelVersion, featuresSnapshot,
-            factorContributions, imputedInputs, null);
+            factorContributions, imputedInputs, null, null);
     }
 }
 

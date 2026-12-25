@@ -1,0 +1,131 @@
+{
+  "storms": 122,
+  "forecasts": 3195,
+  "with_label_model": 3193,
+  "with_hurricane_models": 0.329,
+  "with_chips": 0.5919,
+  "wind_mae": {
+    "v3.1": 7.2935,
+    "v3.2": 7.146,
+    "change_95": [
+      -0.35,
+      0.06
+    ]
+  },
+  "wind_inside_70_range": 0.6849,
+  "label_v3.1": {
+    "forecasts": 3195,
+    "macro_f1": 0.7252,
+    "accuracy": 0.7208,
+    "macro_precision": 0.7264,
+    "macro_recall": 0.7244,
+    "wrong_way": 0.0106,
+    "weaken": {
+      "precision": 0.7487,
+      "recall": 0.7641,
+      "f1": 0.7563,
+      "n": 780
+    },
+    "hold": {
+      "precision": 0.6997,
+      "recall": 0.7161,
+      "f1": 0.7078,
+      "n": 1451
+    },
+    "strengthen": {
+      "precision": 0.7309,
+      "recall": 0.6929,
+      "f1": 0.7114,
+      "n": 964
+    }
+  },
+  "label_v3.2_all": {
+    "forecasts": 3195,
+    "macro_f1": 0.7348,
+    "accuracy": 0.7315,
+    "macro_precision": 0.7342,
+    "macro_recall": 0.7364,
+    "wrong_way": 0.015,
+    "weaken": {
+      "precision": 0.7416,
+      "recall": 0.791,
+      "f1": 0.7655,
+      "n": 780
+    },
+    "hold": {
+      "precision": 0.7194,
+      "recall": 0.7243,
+      "f1": 0.7218,
+      "n": 1451
+    },
+    "strengthen": {
+      "precision": 0.7417,
+      "recall": 0.694,
+      "f1": 0.717,
+      "n": 964
+    }
+  },
+  "macro_f1_change_95": [
+    -0.0032,
+    0.0235
+  ],
+  "sure_share": 0.6347,
+  "label_v3.2_sure": {
+    "forecasts": 2028,
+    "macro_f1": 0.8364,
+    "accuracy": 0.8323,
+    "macro_precision": 0.8352,
+    "macro_recall": 0.8386,
+    "wrong_way": 0.0069,
+    "weaken": {
+      "precision": 0.8336,
+      "recall": 0.892,
+      "f1": 0.8618,
+      "n": 528
+    },
+    "hold": {
+      "precision": 0.8119,
+      "recall": 0.8081,
+      "f1": 0.81,
+      "n": 860
+    },
+    "strengthen": {
+      "precision": 0.86,
+      "recall": 0.8156,
+      "f1": 0.8372,
+      "n": 640
+    }
+  },
+  "label_v3.2_not_sure": {
+    "forecasts": 1167,
+    "macro_f1": 0.5443,
+    "accuracy": 0.5561,
+    "macro_precision": 0.5445,
+    "macro_recall": 0.5451,
+    "wrong_way": 0.0291,
+    "weaken": {
+      "precision": 0.5468,
+      "recall": 0.5794,
+      "f1": 0.5626,
+      "n": 252
+    },
+    "hold": {
+      "precision": 0.5884,
+      "recall": 0.6024,
+      "f1": 0.5953,
+      "n": 591
+    },
+    "strengthen": {
+      "precision": 0.4983,
+      "recall": 0.4537,
+      "f1": 0.475,
+      "n": 324
+    }
+  },
+  "said": {
+    "strengthen": 607,
+    "weaken": 565,
+    "hold": 856
+  },
+  "passed": false
+}

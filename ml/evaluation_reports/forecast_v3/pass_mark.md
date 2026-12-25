@@ -100,3 +100,29 @@ Precision and recall of the label on the same 3,195 test forecasts (worked out a
 | Macro average | 0.726 | 0.724 | 0.725 | 3,195 |
 
 The position was within 100 km of the real one in 81% of the forecasts (v2: 28%), and within 200 km in 97% (v2: 67%).
+
+# Version 3.2.0: hurricane models and "not sure" (written on 2026-12-25, before its test)
+
+**Idea.** The wind and the strengthen / hold / weaken label also get the forecasts of hurricane models (SHIPS, LGEM, HWRF, HAFS, COAMPS-TC,
+CHIPS and others) from NCAR's public archive. Only aids that exist when the forecast is made are used, not the official forecast of the same
+hour. Inside the Atlantic and East Pacific there are many, elsewhere mostly CHIPS. The track stays as in 3.1.0. The label comes from a
+classifier of its own. When its chance is below a limit, the app says "not sure" and why. The limit is the one that gives a label to 60% of
+the held-out training forecasts.
+
+**Pass mark**, on the test storms, for the same forecasts as 3.1.0: the mean wind error is lower with a 95% interval over storms that
+excludes zero, and the macro F1 over **all** forecasts is not lower than that of 3.1.0. The F1 of the sure forecasts is always reported
+together with their share and the F1 over all forecasts. It is the third time that a v3 model is scored on these storms.
+
+## Outcome of version 3.2.0
+
+Scored once on 2026-12-25 (`test_v32.json`): 3,195 wind forecasts of 122 test storms, the third time that a v3 model is scored on them.
+
+| | 3.1.0 | 3.2.0 |
+|---|---:|---:|
+| Mean wind error | 7.29 kt | 7.15 kt (95% interval of the change -0.35 to +0.06) |
+| Label, macro F1 over all forecasts | 0.725 | 0.735 (95% interval of the change -0.003 to +0.024) |
+| Label, macro F1 over the sure forecasts | - | 0.836, for 63% of the forecasts |
+| Label, exactly right: sure / not sure | - | 83% / 56% |
+
+**It does not pass**: the wind error is lower, but the interval includes zero. The gain over all forecasts is not certain either. What does
+hold on the test storms is the split into sure and not sure.

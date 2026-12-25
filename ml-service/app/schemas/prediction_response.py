@@ -32,6 +32,16 @@ class ForecastRanges(BaseModel):
     weather_model_used: bool
 
 
+class IntensityLabel(BaseModel):
+    """Whether the wind rises or falls by 10 kt or more in 24 hours. `sure` is false when the chance is too low."""
+
+    name: str = Field(..., description="Weaken | Hold | Strengthen: the most likely one")
+    sure: bool
+    chances: dict[str, float]
+    reasons: list[str] = Field(..., description="Why the model is not sure, in plain words")
+    hurricane_models_used: int
+
+
 class PredictionResponse(BaseModel):
     """Response payload returned by ML inference."""
 
@@ -53,3 +63,4 @@ class PredictionResponse(BaseModel):
         description="Factors computed from default values because an observation was missing",
     )
     forecast_ranges: ForecastRanges | None = Field(default=None, description="70% error ranges (v3 models only)")
+    intensity_label: IntensityLabel | None = Field(default=None, description="Version 3.2.0 and later")

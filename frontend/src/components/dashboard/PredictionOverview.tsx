@@ -6,6 +6,7 @@ import {
   Compass, 
   TrendingUp, 
   TrendingDown, 
+  HelpCircle,
   Minus,
   Info,
   AlertTriangle
@@ -88,7 +89,7 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
   }
 
   const trend = getIntensityTrend(prediction, cyclone);
-  const TrendIcon = trend && TREND_STYLE[trend.name].icon;
+  const TrendIcon = trend && (trend.unsure ? HelpCircle : TREND_STYLE[trend.name].icon);
   const missingNote = prediction.intelligence ? missingReadingsNote(prediction.intelligence) : null;
 
   return (
@@ -151,19 +152,30 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
         {/* 24-hour strengthen/hold/weaken label */}
         {trend && TrendIcon && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3 rounded-lg bg-navy-950/80 border border-slate-800">
-            <div className={`flex items-center gap-2 text-lg font-bold ${TREND_STYLE[trend.name].color}`}>
+            <div className={`flex items-center gap-2 text-lg font-bold ${trend.unsure ? 'text-amber-300' : TREND_STYLE[trend.name].color}`}>
               <TrendIcon className="h-5 w-5" />
-              {trend.name}
+              {trend.unsure ? 'Not sure' : trend.name}
             </div>
             <div className="flex-1 min-w-[16rem] text-xs text-slate-300">
               <p>
                 Next 24 hours: forecast wind change {trend.changeKts > 0 ? '+' : ''}
                 {formatWindSpeed(trend.changeKts, 1)}.
               </p>
+              {trend.unsure ? (
+                <>
+                  <p>
+                    Most likely: {trend.name} ({trend.unsure.chancePercent}%), {windText(trend.meaning)}. Why it is not sure:
+                  </p>
+                  <ul className="list-disc pl-4 text-[11px] text-slate-400">
+                    {trend.unsure.reasons.map((reason) => <li key={reason}>{windText(reason)}</li>)}
+                  </ul>
+                </>
+              ) : (
               <p className="text-[11px] text-slate-400">
                 &ldquo;{trend.name}&rdquo; means the {windText(trend.meaning)}. It was right {trend.hitRatePercent}% of the time on
                 storms the model had not seen.
               </p>
+              )}
             </div>
             <Badge variant="amber" size="sm">Experimental</Badge>
           </div>
