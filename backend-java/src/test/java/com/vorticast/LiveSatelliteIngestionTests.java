@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import com.vorticast.entity.Storm;
 import com.vorticast.repository.SatelliteAnalysisRecordRepository;
@@ -15,6 +16,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
@@ -54,7 +56,7 @@ class LiveSatelliteIngestionTests {
         mlService = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         mlService.createContext("/ml/v1/satellite/classify", exchange -> {
             LAST_REQUEST.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-            byte[] body = "{\"predicted_t_number\":\"T4\",\"confidence_score\":0.5,\"model_name\":\"m\",\"model_version\":\"1\"}"
+            byte[] body = "{\"predicted_t_number\":\"T4\",\"confidence_score\":0.5,\"estimated_wind_kts\":61.5,\"model_name\":\"m\",\"model_version\":\"1\"}"
                 .getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(ML_IS_UP.get() ? 200 : 503, body.length);
@@ -88,11 +90,15 @@ class LiveSatelliteIngestionTests {
     }
 
     private MockMultipartHttpServletRequestBuilder send(String type) {
+        return send(type, "2026-12-20T01:30:00Z");
+    }
+
+    private MockMultipartHttpServletRequestBuilder send(String type, String capturedAt) {
         MockMultipartHttpServletRequestBuilder request = multipart("/api/v1/internal/ingestion/satellite-images")
             .file(new MockMultipartFile("file", "x.jpg", type, new byte[] {1, 2, 3}));
         request.param("storm_id", String.valueOf(stormId))
             .param("source", "NASA_VIIRS_NOAA20")
-            .param("captured_at_utc", "2026-12-20T01:30:00Z");
+            .param("captured_at_utc", capturedAt);
         return request;
     }
 
@@ -145,6 +151,19 @@ class LiveSatelliteIngestionTests {
         mockMvc.perform(send("image/jpeg").header("X-Internal-Token", "test-ingest-token"))
             .andExpect(jsonPath("$.status").value("COMPLETED"));
         assertThat(imageRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void earlierPassesOfTheLast36HoursGoToTheModel() throws Exception {
+        for (String time : List.of("2026-12-18T01:30:00Z", "2026-12-20T01:30:00Z", "2026-12-21T07:30:00Z", "2026-12-20T13:30:00Z")) {
+            mockMvc.perform(send("image/jpeg", time)
+                    .file(new MockMultipartFile("infrared", "i.png", "image/png", new byte[] {4}))
+                    .header("X-Internal-Token", "test-ingest-token"))
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+        }
+        // Sent last: the pass at 13:30 sees the one 12 hours before it, not the older or the later one
+        assertThat(new ObjectMapper().readTree(LAST_REQUEST.get()).get("earlier_winds").toString())
+            .contains("\"hours_ago\":12.0").contains("\"wind_kts\":61.5").doesNotContain("},{");
     }
 
     @Test

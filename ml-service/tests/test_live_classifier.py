@@ -13,7 +13,7 @@ from torchvision import models
 
 from app.api.endpoints import satellite
 from app.main import app
-from app.services.live_classifier import InfraredClassifier, LiveClassifier, class_of_wind
+from app.services.live_classifier import InfraredClassifier, LiveClassifier, class_of_wind, with_history
 
 
 @pytest.fixture(scope="module")
@@ -87,3 +87,23 @@ def test_the_class_follows_from_the_wind():
     assert [class_of_wind(w)[0] for w in winds] == ["T1.5", "T2", "T3", "T4", "T5", "T6", "T7", "T8"]
     assert all(0 < class_of_wind(w)[1] < 1 for w in range(0, 200, 5))
     assert class_of_wind(77)[1] > class_of_wind(64)[1]  # surer in the middle of a class than at its edge
+
+
+def test_earlier_passes_are_averaged_and_newer_ones_count_more():
+    assert with_history(50, []) == 50
+    assert with_history(50, [(40, 100)]) == 50  # older than 36 hours
+    assert with_history(50, [(0, 70)]) == pytest.approx(60)
+    assert 50 < with_history(50, [(24, 70)]) < with_history(50, [(6, 70)]) < 60
+
+
+def test_the_answer_keeps_the_estimate_of_the_image_alone(infrared_checkpoint, monkeypatch):
+    monkeypatch.setattr(satellite, "get_infrared_classifier", lambda: InfraredClassifier(infrared_checkpoint))
+    image = base64.b64encode(jpeg(np.zeros((64, 64, 3), np.uint8))).decode()
+    body = {"image_base64": image, "infrared_base64": image, "live_feed_latitude": 12.0}
+
+    def answer(**extra):
+        return TestClient(app).post("/ml/v1/satellite/classify", json=body | extra).json()
+
+    alone, strong = answer(), answer(earlier_winds=[{"hours_ago": 0.5, "wind_kts": 250}])
+    assert alone["estimated_wind_kts"] == pytest.approx(strong["estimated_wind_kts"])
+    assert strong["predicted_t_number"] > alone["predicted_t_number"]

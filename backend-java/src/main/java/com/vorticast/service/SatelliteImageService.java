@@ -13,10 +13,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,6 +33,7 @@ import org.springframework.web.client.RestClient;
 public class SatelliteImageService {
 
     private static final String UPLOAD = "UPLOAD";
+    private static final Duration HISTORY = Duration.ofHours(36);
 
     private final SatelliteImageRepository imageRepository;
     private final SatelliteAnalysisRecordRepository analysisRepository;
@@ -114,6 +118,7 @@ public class SatelliteImageService {
                 Path infrared = infraredPath(image);
                 if (Files.isRegularFile(infrared)) {
                     request.put("infrared_base64", Base64.getEncoder().encodeToString(Files.readAllBytes(infrared)));
+                    request.put("earlier_winds", earlierWinds(image));
                 }
             }
             String payload = objectMapper.writeValueAsString(request);
@@ -128,6 +133,7 @@ public class SatelliteImageService {
             rec.setStatus("COMPLETED");
             rec.setPredictedTNumber(mlResp != null ? String.valueOf(mlResp.get("predicted_t_number")) : null);
             rec.setConfidenceScore(mlResp != null && mlResp.get("confidence_score") instanceof Number n ? n.doubleValue() : null);
+            rec.setEstimatedWindKts(mlResp != null && mlResp.get("estimated_wind_kts") instanceof Number n ? n.doubleValue() : null);
             rec.setModelName(mlResp != null ? String.valueOf(mlResp.get("model_name")) : null);
             rec.setModelVersion(mlResp != null ? String.valueOf(mlResp.get("model_version")) : null);
         } catch (Exception ex) {
@@ -136,6 +142,20 @@ public class SatelliteImageService {
         }
         rec.setCompletedAtUtc(Instant.now());
         return analysisRepository.save(rec);
+    }
+
+    /** The storm's own earlier passes: one estimate per image, with its age in hours. */
+    private List<Map<String, Double>> earlierWinds(SatelliteImage image) {
+        Instant time = image.getCapturedAtUtc();
+        if (time == null) {
+            return List.of();
+        }
+        Map<Integer, Map<String, Double>> byImage = new LinkedHashMap<>();
+        analysisRepository.findEarlierEstimates(image.getStorm().getId(), image.getId(), time.minus(HISTORY), time)
+            .forEach(r -> byImage.putIfAbsent(r.getSatelliteImage().getId(), Map.of(
+                "hours_ago", Duration.between(r.getSatelliteImage().getCapturedAtUtc(), time).toSeconds() / 3600.0,
+                "wind_kts", r.getEstimatedWindKts())));
+        return List.copyOf(byImage.values());
     }
 
     private static String sha256Hex(byte[] bytes) {

@@ -14,6 +14,11 @@ from app.services.satellite_classifier import (
 router = APIRouter()
 
 
+class EarlierWind(BaseModel):
+    hours_ago: float = Field(..., ge=0)
+    wind_kts: float = Field(..., ge=-50, le=250)
+
+
 class SatelliteClassifyRequest(BaseModel):
     image_base64: str = Field(..., min_length=1)
     filename: str = Field(default="upload.png")
@@ -24,6 +29,9 @@ class SatelliteClassifyRequest(BaseModel):
     infrared_base64: str | None = Field(
         default=None, description="PNG with the infrared image of the same pass and area, only for live feed images.",
     )
+    earlier_winds: list[EarlierWind] = Field(
+        default_factory=list, max_length=100, description="Winds estimated from earlier images of the same storm.",
+    )
 
 
 class SatelliteClassifyResponse(BaseModel):
@@ -31,6 +39,7 @@ class SatelliteClassifyResponse(BaseModel):
     confidence_score: float
     model_name: str
     model_version: str
+    estimated_wind_kts: float | None = Field(default=None, description="From this image alone, without earlier ones.")
 
 
 @router.post(
@@ -54,13 +63,15 @@ def classify_satellite_image(request: SatelliteClassifyRequest) -> SatelliteClas
         ) from exc
 
     try:
+        wind = None
         live, infrared = get_live_classifier(), get_infrared_classifier()
         if request.live_feed_latitude is not None and request.infrared_base64 and infrared.available:
             try:
                 heat = base64.b64decode(request.infrared_base64, validate=True)
             except ValueError as exc:
                 raise ValueError("Invalid base64 infrared image.") from exc
-            result = infrared.predict(raw, heat, request.live_feed_latitude)
+            earlier = [(e.hours_ago, e.wind_kts) for e in request.earlier_winds]
+            *result, wind = infrared.predict(raw, heat, request.live_feed_latitude, earlier)
         elif request.live_feed_latitude is not None and live.available:
             result = live.predict(raw, request.live_feed_latitude)
         else:
@@ -71,6 +82,7 @@ def classify_satellite_image(request: SatelliteClassifyRequest) -> SatelliteClas
             confidence_score=confidence,
             model_name=model_name,
             model_version=model_version,
+            estimated_wind_kts=wind,
         )
     except SatelliteModelUnavailableError as exc:
         raise HTTPException(
