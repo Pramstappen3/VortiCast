@@ -37,6 +37,9 @@ public class SatelliteAnalysisRecord {
     @Column(name = "confidence_score")
     private Double confidenceScore;
 
+    @Column(name = "estimated_wind_kts")
+    private Double estimatedWindKts;
+
     @Column(name = "model_name", length = 64)
     private String modelName;
 
@@ -72,6 +75,8 @@ public class SatelliteAnalysisRecord {
     public void setPredictedTNumber(String predictedTNumber) { this.predictedTNumber = predictedTNumber; }
     public Double getConfidenceScore() { return confidenceScore; }
     public void setConfidenceScore(Double confidenceScore) { this.confidenceScore = confidenceScore; }
+    public Double getEstimatedWindKts() { return estimatedWindKts; }
+    public void setEstimatedWindKts(Double estimatedWindKts) { this.estimatedWindKts = estimatedWindKts; }
     public String getModelName() { return modelName; }
     public void setModelName(String modelName) { this.modelName = modelName; }
     public String getModelVersion() { return modelVersion; }

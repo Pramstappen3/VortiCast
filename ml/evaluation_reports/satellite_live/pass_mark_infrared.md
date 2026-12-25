@@ -56,3 +56,40 @@ Scored once on 2026-12-25 (`test_infrared.json`): 3,714 images of 123 test storm
 **It passes.** The change in mean class distance is -0.147 to -0.091 (95% interval over storms). Part of the gain in macro F1 comes from
 taking the class from the wind: with the most likely class the same two networks reach 0.543, because T2 is never chosen. The stated
 confidence is too low for uncertain images and slightly too high (65% against 58%) in the range from 60% to 70%.
+
+# Next round: earlier passes of the same storm (written on 2026-12-25, before any test)
+
+**Idea.** The wind changes slowly compared with the error of one image. So the estimates of the storm's passes in the last 36 hours are
+averaged, with weights exp(-hours / 10). Only earlier images of the same storm are used, never a recorded wind, so the live feed can do the same.
+
+**On the 1,551 validation images** (same two networks and cut-offs): macro F1 0.629 to 0.691, T2 0.41 to 0.44, exactly right 64% to 67%, with
+the window chosen on other storms. 95% interval over storms of the change in macro F1: +0.016 to +0.088. T8 has only 7 images there, so its
+gain is uncertain. Also tried on the same images and dropped, because they were worse: XGBoost on the outputs of the networks, with and
+without place and season, and other borders for T2.
+
+**Still to compare on the validation images:** a larger network, a network trained on weak storms only (for T2), and stronger random changes.
+
+**Outcome of those comparisons** (validation images, with earlier passes, mean of the estimated winds). The current pair has macro F1 0.691 and
+T2 0.45. With a ConvNeXt-Small added: 0.689 and 0.44. With a network for weak storms added: 0.690 and 0.45. Neither is used.
+
+**Rule for the last run** (stronger random changes, fixed before its result was read): it joins the pair only if that lowers the mean class
+distance on the validation images from 0.366 to 0.360 or less without lowering macro F1. Otherwise the pair is tested as it is.
+
+**Pass mark.** One final test on the 3,714 test images, against the served colour and infrared model: lower mean class distance with a 95%
+interval that excludes zero, and macro F1 and accuracy not lower. It is the third time that a live model is scored on these storms.
+
+## Outcome of the next round
+
+The run with stronger random changes gave a class distance of 0.369 together with the pair, so it was not used. The pair was then scored
+once on 2026-12-25 (`test_history.json`), the third time that a live model is scored on these 3,714 images of 123 storms.
+
+| On the same images | Served (one image) | With earlier passes |
+|---|---:|---:|
+| Macro F1 | 0.592 | **0.639** |
+| Macro precision / recall | 0.587 / 0.607 | **0.649 / 0.639** |
+| Exactly right | 59.2% | **63.9%** |
+| Within one class | 96.9% | **97.5%** |
+| Mean class distance | 0.440 | **0.385** |
+| Mean wind error | 6.7 kt | **5.9 kt** |
+
+**It passes.** 95% intervals over storms: class distance -0.074 to -0.037, macro F1 +0.020 to +0.081. T2 is still the weakest class (0.40).
