@@ -8,9 +8,7 @@ import { PredictionUpdateDelta } from '../../types/prediction';
 import { AuthUser } from '../../services/authService';
 
 interface LayoutProps {
-  cyclones: Cyclone[];
   selectedCyclone: Cyclone | null;
-  onSelectCyclone: (c: Cyclone) => void;
   onOpenStorm: (id: string) => Promise<void>;
   onRefresh?: () => void;
   isRefreshing?: boolean;
@@ -20,9 +18,7 @@ interface LayoutProps {
 }
 
 export const Layout: React.FC<LayoutProps> = ({
-  cyclones,
   selectedCyclone,
-  onSelectCyclone,
   onOpenStorm,
   onRefresh,
   isRefreshing,
@@ -44,9 +40,8 @@ export const Layout: React.FC<LayoutProps> = ({
       <div className="flex-1 flex flex-col min-w-0">
         <TopNav
           onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-          cyclones={cyclones}
           selectedCyclone={selectedCyclone}
-          onSelectCyclone={onSelectCyclone}
+          onOpenStorm={onOpenStorm}
           onRefresh={onRefresh}
           isRefreshing={isRefreshing}
           connected={connected}

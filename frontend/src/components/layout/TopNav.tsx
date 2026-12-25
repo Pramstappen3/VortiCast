@@ -11,13 +11,13 @@ import { Cyclone } from '../../types/cyclone';
 import { PredictionUpdateDelta } from '../../types/prediction';
 import { AuthUser } from '../../services/authService';
 import { apiConfig } from '../../services/api';
+import { StormPicker } from '../ui/StormPicker';
 import { formatWindSpeed } from '../../utils/formatters';
 
 interface TopNavProps {
   onOpenMobileSidebar: () => void;
-  cyclones: Cyclone[];
   selectedCyclone: Cyclone | null;
-  onSelectCyclone: (c: Cyclone) => void;
+  onOpenStorm: (id: string) => Promise<void>;
   onRefresh?: () => void;
   isRefreshing?: boolean;
   connected: boolean;
@@ -27,9 +27,8 @@ interface TopNavProps {
 
 export const TopNav: React.FC<TopNavProps> = ({
   onOpenMobileSidebar,
-  cyclones,
   selectedCyclone,
-  onSelectCyclone,
+  onOpenStorm,
   onRefresh,
   isRefreshing,
   connected,
@@ -80,27 +79,18 @@ export const TopNav: React.FC<TopNavProps> = ({
             <span className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold hidden sm:inline">
               Target Cyclone:
             </span>
-            <select
-              value={selectedCyclone?.id || ''}
-              onChange={(e) => {
-                const found = cyclones.find((c) => c.id === e.target.value);
-                if (found) onSelectCyclone(found);
-              }}
-              className="bg-transparent text-sm font-semibold text-cyan-300 outline-none cursor-pointer pr-1"
-              aria-label="Select target cyclone"
-            >
-              {cyclones.map((c) => {
-                const windLabel =
-                  c.current?.windSpeedKnots != null
-                    ? formatWindSpeed(c.current.windSpeedKnots)
-                    : 'Wind data unavailable';
-                return (
-                  <option key={c.id} value={c.id} className="bg-navy-900 text-slate-100">
-                    {c.name} ({c.code || c.id}) — {windLabel}
-                  </option>
-                );
-              })}
-            </select>
+            <StormPicker
+              label="Select target cyclone"
+              value={selectedCyclone?.id ?? ''}
+              name={selectedCyclone?.name}
+              onPick={onOpenStorm}
+              className="w-44 sm:w-64"
+            />
+            {selectedCyclone && (
+              <span className="hidden xl:inline text-xs font-mono text-slate-300 whitespace-nowrap">
+                {formatWindSpeed(selectedCyclone.current?.windSpeedKnots)}
+              </span>
+            )}
           </div>
         </div>
       </div>

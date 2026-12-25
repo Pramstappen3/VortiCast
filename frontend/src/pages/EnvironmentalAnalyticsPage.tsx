@@ -29,9 +29,8 @@ import {
   EnvironmentalGenerationHistoryResponse,
   EnvironmentalVariableAnalyticsResponse,
 } from '../types/environmentalAnalytics';
-import { HistoricalCycloneArchiveRecord } from '../mocks/mockData';
-import { cycloneService } from '../services/cycloneService';
 import { environmentalAnalyticsService } from '../services/environmentalAnalyticsService';
+import { StormPicker } from '../components/ui/StormPicker';
 import { Card, CardHeader, CardContent } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -61,29 +60,6 @@ export const EnvironmentalAnalyticsPage: React.FC<EnvironmentalAnalyticsPageProp
   const [error, setError] = useState<string | null>(null);
 
   const [refreshes, setRefreshes] = useState(0);
-  const [storms, setStorms] = useState<HistoricalCycloneArchiveRecord[]>([]);
-  const [openingId, setOpeningId] = useState<string | null>(null);
-
-  useEffect(() => {
-    cycloneService
-      .getHistoricalArchive()
-      .then((all) => setStorms([...all].sort((a, b) => a.name.localeCompare(b.name))))
-      .catch(() => setError('The list of storms could not be loaded. Reload the page to try again.'));
-  }, []);
-
-  const years = [...new Set(storms.map((s) => s.year))].sort((a, b) => Number(b) - Number(a));
-
-  const openStorm = async (id: string) => {
-    setOpeningId(id);
-    setError(null);
-    try {
-      await onOpenStorm(id);
-    } catch {
-      setError('That storm could not be opened. Try again.');
-    } finally {
-      setOpeningId(null);
-    }
-  };
 
   const loadAll = async () => {
     setLoading(true);
@@ -161,28 +137,13 @@ export const EnvironmentalAnalyticsPage: React.FC<EnvironmentalAnalyticsPageProp
         </div>
 
         <div className="flex items-center gap-2">
-          <select
-            aria-label="Storm"
-            className="bg-navy-950 border border-slate-700 text-xs text-slate-200 rounded-lg px-2.5 py-1.5"
-            value={openingId ?? selectedCyclone?.id ?? ''}
-            disabled={openingId !== null}
-            onChange={(e) => openStorm(e.target.value)}
-          >
-            {selectedCyclone && !storms.some((s) => s.id === selectedCyclone.id) && (
-              <option value={selectedCyclone.id}>{selectedCyclone.name}</option>
-            )}
-            {years.map((year) => (
-              <optgroup key={year} label={year === null ? 'No track data' : String(year)}>
-                {storms
-                  .filter((s) => s.year === year)
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.basin}){s.lastSeen ? `, ${formatIsoDate(s.lastSeen).split(',')[0]}` : ''}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-          </select>
+          <StormPicker
+            label="Storm"
+            value={selectedCyclone?.id ?? ''}
+            name={selectedCyclone?.name}
+            onPick={onOpenStorm}
+            className="w-64"
+          />
           <Button
             variant="outline"
             size="sm"
