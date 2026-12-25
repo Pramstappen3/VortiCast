@@ -29,6 +29,8 @@ import {
   EnvironmentalGenerationHistoryResponse,
   EnvironmentalVariableAnalyticsResponse,
 } from '../types/environmentalAnalytics';
+import { HistoricalCycloneArchiveRecord } from '../mocks/mockData';
+import { cycloneService } from '../services/cycloneService';
 import { environmentalAnalyticsService } from '../services/environmentalAnalyticsService';
 import { Card, CardHeader, CardContent } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -39,15 +41,13 @@ import { theme } from '../config/theme';
 import { StormOceanPanel } from '../components/dashboard/StormOceanPanel';
 
 interface EnvironmentalAnalyticsPageProps {
-  cyclones: Cyclone[];
   selectedCyclone: Cyclone | null;
-  onSelectCyclone: (c: Cyclone) => void;
+  onOpenStorm: (id: string) => Promise<void>;
 }
 
 export const EnvironmentalAnalyticsPage: React.FC<EnvironmentalAnalyticsPageProps> = ({
-  cyclones,
   selectedCyclone,
-  onSelectCyclone,
+  onOpenStorm,
 }) => {
   const [overview, setOverview] = useState<EnvironmentalAnalyticsOverview | null>(null);
   const [datasets, setDatasets] = useState<EnvironmentalDatasetCoverageResponse | null>(null);
@@ -61,6 +61,29 @@ export const EnvironmentalAnalyticsPage: React.FC<EnvironmentalAnalyticsPageProp
   const [error, setError] = useState<string | null>(null);
 
   const [refreshes, setRefreshes] = useState(0);
+  const [storms, setStorms] = useState<HistoricalCycloneArchiveRecord[]>([]);
+  const [openingId, setOpeningId] = useState<string | null>(null);
+
+  useEffect(() => {
+    cycloneService
+      .getHistoricalArchive()
+      .then((all) => setStorms([...all].sort((a, b) => a.name.localeCompare(b.name))))
+      .catch(() => setError('The list of storms could not be loaded. Reload the page to try again.'));
+  }, []);
+
+  const years = [...new Set(storms.map((s) => s.year))].sort((a, b) => Number(b) - Number(a));
+
+  const openStorm = async (id: string) => {
+    setOpeningId(id);
+    setError(null);
+    try {
+      await onOpenStorm(id);
+    } catch {
+      setError('That storm could not be opened. Try again.');
+    } finally {
+      setOpeningId(null);
+    }
+  };
 
   const loadAll = async () => {
     setLoading(true);
@@ -141,16 +164,23 @@ export const EnvironmentalAnalyticsPage: React.FC<EnvironmentalAnalyticsPageProp
           <select
             aria-label="Storm"
             className="bg-navy-950 border border-slate-700 text-xs text-slate-200 rounded-lg px-2.5 py-1.5"
-            value={selectedCyclone?.id || ''}
-            onChange={(e) => {
-              const found = cyclones.find((c) => c.id === e.target.value);
-              if (found) onSelectCyclone(found);
-            }}
+            value={openingId ?? selectedCyclone?.id ?? ''}
+            disabled={openingId !== null}
+            onChange={(e) => openStorm(e.target.value)}
           >
-            {cyclones.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name || c.id} ({c.basin})
-              </option>
+            {selectedCyclone && !storms.some((s) => s.id === selectedCyclone.id) && (
+              <option value={selectedCyclone.id}>{selectedCyclone.name}</option>
+            )}
+            {years.map((year) => (
+              <optgroup key={year} label={year === null ? 'No track data' : String(year)}>
+                {storms
+                  .filter((s) => s.year === year)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.basin}){s.lastSeen ? `, ${formatIsoDate(s.lastSeen).split(',')[0]}` : ''}
+                    </option>
+                  ))}
+              </optgroup>
             ))}
           </select>
           <Button
