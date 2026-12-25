@@ -1,6 +1,7 @@
 package com.vorticast.repository;
 
 import com.vorticast.entity.Observation;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Repository;
 public interface ObservationRepository extends JpaRepository<Observation, Integer> {
     List<Observation> findByStormIdOrderByTimestampUtcAsc(Integer stormId);
     Optional<Observation> findFirstByStormIdOrderByTimestampUtcDesc(Integer stormId);
+    Optional<Observation> findFirstByStormIdAndTimestampUtcLessThanEqualOrderByTimestampUtcDesc(Integer stormId, Instant time);
     long countByStormId(Integer stormId);
 
     @Query("SELECT new com.vorticast.repository.StormPeak(o.storm.id, MAX(o.windSpeedKts), MIN(o.centralPressureMb)) "

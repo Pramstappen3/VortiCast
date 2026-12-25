@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Train the model that corrects the averaged wind with a storm's whole series of day and night passes.
+"""Train the model that corrects the averaged wind with the storm's earlier passes and CIMSS's ADT estimates.
 
     python -m src.training.satellite_live.train_series images_dir index.csv out.joblib report.json \\
-        --folds fold_0.pt fold_1.pt fold_2.pt --night night_training.csv night_validation.csv
+        --folds fold_0.npz fold_1.npz fold_2.npz --adt adt.npz
 
 The fold networks come from `train_infrared --validate --fold K`, so every estimate used here is of a storm that its network
 has not seen. Rules: ml/evaluation_reports/satellite_live/pass_mark_infrared.md
@@ -10,21 +10,23 @@ has not seen. Rules: ml/evaluation_reports/satellite_live/pass_mark_infrared.md
 
 import argparse
 import json
+import sys
 from collections import defaultdict
-from datetime import datetime
+from collections.abc import Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 
 import joblib
 import numpy as np
-import torch
 import xgboost as xgb
 from sklearn.metrics import f1_score
 from sklearn.model_selection import GroupKFold
 
 from src.preprocessing.tcir_preprocessor import wind_to_class
 from src.training.satellite_live import train as colour
-from src.training.satellite_live import train_infrared as infrared
-from src.training.satellite_live.storm_series import HOURS, INPUTS, features
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "ml-service"))
+from app.ml.storm_series import HOURS, INPUTS, features  # noqa: E402
 
 STARTS = (22.0, 26.0, 42.0, 62.0, 93.0, 115.0, 140.4)
 GROUPS = (34.0, 64.0, 96.0)
@@ -34,39 +36,27 @@ PARAMS = {"objective": "reg:absoluteerror", "max_depth": 5, "learning_rate": 0.0
 ROUNDS, SEEDS = 400, 3
 
 
-def hours(rows: list[dict]) -> np.ndarray:
-    return np.array([datetime.fromisoformat(r["time"]).timestamp() / 3600 for r in rows])
+def when(row: dict) -> datetime:
+    return datetime.fromisoformat(row["time"]).replace(tzinfo=UTC)
 
 
-def table(day: list[dict], day_wind: np.ndarray, night: list[dict], night_wind: np.ndarray) -> np.ndarray:
-    """One row of inputs per day image, from this storm's passes up to that moment."""
-    groups = []
-    for rows, wind in ((day, day_wind), (night, night_wind)):
-        g = defaultdict(list)
-        for r, t, w in zip(rows, hours(rows), wind, strict=True):
-            g[r["sid"]].append((t, float(w)))
-        groups.append(g)
+def table(rows: list[dict], wind: np.ndarray, adt: Mapping[str, np.ndarray]) -> np.ndarray:
+    """One row of inputs per image, from what was known about the storm at that moment."""
+    passes, tables = defaultdict(list), {}
+    for r, w in zip(rows, wind, strict=True):
+        passes[r["sid"]].append((when(r).timestamp() / 3600, float(w)))
     out = []
-    for r, now, wind in zip(day, hours(day), day_wind, strict=True):
-        d, n = ([(now - t, w) for t, w in g.get(r["sid"], []) if 0 <= now - t <= HOURS] for g in groups)
-        d = [(0.0, float(wind)), *(x for x in d if x[0] > 0)]
-        out.append(features(d, n, float(r["lat"]), float(r["lon"]), datetime.fromisoformat(r["time"])))
+    for r, w in zip(rows, wind, strict=True):
+        time = when(r)
+        now, sid = time.timestamp() / 3600, r["sid"]
+        if sid not in tables:
+            tables[sid] = adt[sid] if sid in adt else None
+        seen = [(now - t, v) for t, v in passes[sid] if 0 < now - t <= HOURS]
+        # Other satellites at the same moment count as well, this image once
+        same = [(0.0, v) for t, v in passes[sid] if t == now]
+        same.remove((0.0, float(w)))
+        out.append(features([(0.0, float(w)), *same, *seen], tables[sid], float(r["lat"]), float(r["lon"]), time))
     return np.array(out, np.float32)
-
-
-def night_winds(rows: list[dict], nets: list[Path], device: str, chunk: int = 2000) -> np.ndarray:
-    """Mean estimate of the networks, from the infrared image alone."""
-    winds = np.zeros(len(rows))
-    for path in nets:
-        saved = torch.load(path, map_location="cpu", weights_only=True)
-        net = infrared.build(saved["backbone"], pretrained=False)
-        net.load_state_dict({k: v.float() if v.is_floating_point() else v for k, v in saved["state"].items()})
-        net = net.to(device)
-        for i in range(0, len(rows), chunk):
-            part = rows[i : i + chunk]
-            x = np.stack([infrared.night_image(r["path"], float(r["lat"]) < 0)[0] for r in part])
-            winds[i : i + chunk] += infrared.predict(net, infrared.Images(np.zeros_like(x), x), np.arange(len(x)), device, turns=2, batch=8)[1]
-    return winds / len(nets)
 
 
 def train(x: np.ndarray, wind: np.ndarray, seeds: int = SEEDS) -> list[xgb.Booster]:
@@ -99,35 +89,20 @@ def main() -> None:
     parser.add_argument("out", type=Path)
     parser.add_argument("report", type=Path)
     parser.add_argument("--folds", type=Path, nargs="+", required=True)
-    parser.add_argument("--night", nargs="+", required=True)
+    parser.add_argument("--adt", type=Path, required=True)
     args = parser.parse_args()
-    device = "cuda" if torch.cuda.is_available() else "cpu"
 
     rows = colour.load(args.folder, args.index)[0]
     wind = np.array([float(r["wind"]) for r in rows])
     sid = np.array([r["sid"] for r in rows])
     alone = np.full(len(rows), np.nan)
-    net_of = {}
     for path in args.folds:
-        saved = np.load(path.with_suffix(".npz"))
+        saved = np.load(path)
         alone[saved["pick"]] = saved["wind"]
-        net_of |= dict.fromkeys(sid[saved["pick"]].tolist(), path)
     if np.isnan(alone).any():
         raise SystemExit("The folds do not cover every image.")
-
-    cache = args.out.with_suffix(".night.npz")
-    night = [r for r in infrared.load_night(args.folder, args.night) if r["sid"] in net_of]
-    if not cache.exists():
-        dark = np.full(len(night), np.nan)
-        for path in args.folds:
-            mine = [i for i, r in enumerate(night) if net_of[r["sid"]] == path]
-            dark[mine] = night_winds([night[i] for i in mine], [path], device)
-        np.savez(cache, wind=dark, names=[r["file"] for r in night])
-    saved = np.load(cache)
-    if saved["names"].tolist() != [r["file"] for r in night]:
-        raise SystemExit(f"{cache} belongs to other images. Remove it and start again.")
-
-    x = table(rows, alone, night, saved["wind"])
+    x = table(rows, alone, np.load(args.adt))
+    has = ~np.isnan(x[:, INPUTS.index("adt_wind")])
     held = np.zeros(len(rows))
     for a, b in GroupKFold(5).split(x, groups=sid):
         held[b] = estimate(train(x[a], wind[a], 1), x[b])
@@ -137,8 +112,8 @@ def main() -> None:
     models = train(x, wind)
     joblib.dump({"inputs": INPUTS, "models": models}, args.out, compress=3)
     report = {
-        "images": len(rows), "night_images": len(night), "storms": len(set(sid)), "spread": [round(float(a), 2), round(float(b), 4)],
-        "average_only": scores(wind, x[:, BASE]), "series_cv": scores(wind, held),
+        "images": len(rows), "with_adt": round(float(has.mean()), 3), "storms": len(set(sid)), "spread": [round(float(a), 2), round(float(b), 4)],
+        "average_only": scores(wind, x[:, BASE]), "series_cv": scores(wind, held), "series_cv_with_adt": scores(wind[has], held[has]),
         "largest_gains": sorted(((round(v), INPUTS[int(k[1:])]) for k, v in models[0].get_score(importance_type="total_gain").items()), reverse=True)[:8],
     }
     args.report.write_text(json.dumps(report, indent=1) + "\n")

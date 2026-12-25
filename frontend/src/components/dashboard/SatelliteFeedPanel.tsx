@@ -91,8 +91,9 @@ export const SatelliteFeedPanel: React.FC<{ cyclone: Cyclone | null }> = ({ cycl
         )}
         <p className="mt-3 text-[11px] text-slate-500">
           Each satellite passes over a storm about once a day in daylight, so expect up to five new images a day. On
-          3,714 test images like these, the strength group was right on 79%. The finer T-number was exactly right on 64%
-          and within one class on 97%. It is not a substitute for official intensity estimates.
+          3,714 test images like these, the strength group was right on 83%. The finer T-number was exactly right on 63%
+          and within one class on 97%. The estimate combines our image models with the University of Wisconsin&apos;s
+          ADT wind estimates (CIMSS) when they exist. It is not a substitute for official intensity estimates.
         </p>
       </CardContent>
     </Card>

@@ -1,7 +1,8 @@
 """Wind forecasts of the hurricane models (SHIPS, LGEM, HWRF, HAFS, CHIPS ...) from the public ATCF "a-deck" files."""
 
 import math
-from datetime import datetime, timedelta
+import re
+from datetime import UTC, datetime, timedelta
 
 # Only aids that exist when a forecast is made: started from the storm's current position, or adjusted from the run
 # six hours before. The official forecast (OFCL) and the raw model runs of the same hour come out later.
@@ -67,6 +68,19 @@ def passes_by(track: str, when: datetime, lat: float, lon: float) -> bool:
             east = abs((_degrees(p[7]) - lon + 180) % 360 - 180)
             return abs(_degrees(p[6]) - lat) <= 1 and east <= 1
     return False
+
+
+def track_distance(track: str, when: datetime, lat: float, lon: float) -> float:
+    """Degrees between the position and the storm's nearest fix within 6 hours."""
+    best = math.inf
+    for line in track.splitlines():
+        p = [v.strip() for v in line.split(",", 8)]
+        if len(p) < 8 or not re.fullmatch(r"\d{10}", p[2]) or not p[6][:-1].isdigit() or not p[7][:-1].isdigit():
+            continue
+        fix = datetime.strptime(p[2], "%Y%m%d%H").replace(tzinfo=UTC)
+        if abs(when - fix) <= timedelta(hours=6):
+            best = min(best, math.hypot(_degrees(p[6]) - lat, (_degrees(p[7]) - lon + 180) % 360 - 180))
+    return best
 
 
 LABELS = ("Weaken", "Hold", "Strengthen")

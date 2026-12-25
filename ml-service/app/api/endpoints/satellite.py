@@ -1,20 +1,17 @@
 """Satellite image classification endpoint for the standalone ML service."""
 
 import base64
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
-from app.services.live_classifier import (
-    INFRARED_NAME,
-    INFRARED_VERSION,
-    get_infrared_classifier,
-    get_live_classifier,
-)
+from app.services.live_classifier import Storm, get_infrared_classifier, get_live_classifier
 from app.services.satellite_classifier import (
     SatelliteModelUnavailableError,
     get_satellite_classifier,
 )
+from app.services.weather import storm_adt
 
 router = APIRouter()
 
@@ -34,6 +31,8 @@ class SatelliteClassifyRequest(BaseModel):
     infrared_base64: str | None = Field(
         default=None, description="PNG with the infrared image of the same pass and area, only for live feed images.",
     )
+    live_feed_longitude: float | None = Field(default=None, ge=-180, le=180)
+    captured_at_utc: datetime | None = Field(default=None, description="Together with the longitude, adds CIMSS's ADT estimates.")
     earlier_winds: list[EarlierWind] = Field(
         default_factory=list, max_length=100, description="Winds estimated from earlier images of the same storm.",
     )
@@ -78,10 +77,15 @@ def classify_satellite_image(request: SatelliteClassifyRequest) -> SatelliteClas
             except ValueError as exc:
                 raise ValueError("Invalid base64 infrared image.") from exc
             earlier = [(e.hours_ago, e.wind_kts) for e in request.earlier_winds]
-            r = infrared.predict(raw, heat, request.live_feed_latitude, earlier)
+            time, longitude, adt = request.captured_at_utc, request.live_feed_longitude, None
+            if time is not None and time.tzinfo is None:
+                time = time.replace(tzinfo=UTC)
+            if infrared.series.available and time is not None and longitude is not None:
+                adt = storm_adt(time, request.live_feed_latitude, longitude)
+            r = infrared.predict(raw, heat, Storm(request.live_feed_latitude, longitude, time, earlier, adt))
             return SatelliteClassifyResponse(
-                predicted_t_number=r.t_number, confidence_score=r.confidence, model_name=INFRARED_NAME,
-                model_version=INFRARED_VERSION, estimated_wind_kts=r.image_wind, storm_wind_kts=r.storm_wind,
+                predicted_t_number=r.t_number, confidence_score=r.confidence, model_name=r.model_name,
+                model_version=r.model_version, estimated_wind_kts=r.image_wind, storm_wind_kts=r.storm_wind,
                 strength_group=r.group, group_confidence=r.group_confidence,
             )
         if request.live_feed_latitude is not None and live.available:

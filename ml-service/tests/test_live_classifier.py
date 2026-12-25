@@ -2,6 +2,7 @@
 
 import base64
 import io
+from datetime import UTC, datetime
 
 import numpy as np
 import pytest
@@ -13,6 +14,7 @@ from torchvision import models
 
 from app.api.endpoints import satellite
 from app.main import app
+from app.ml import storm_series
 from app.services.live_classifier import InfraredClassifier, LiveClassifier, class_of_wind, group_of_wind, with_history
 
 
@@ -115,3 +117,67 @@ def test_strength_groups_use_the_usual_limits():
     assert [group_of_wind(w)[0] for w in (-5, 33.9, 34, 63.9, 64, 95.9, 96, 160)] == [
         "Below storm strength", "Below storm strength", "Storm", "Storm", "Hurricane", "Hurricane", "Major hurricane", "Major hurricane"]
     assert all(0 < group_of_wind(w)[1] <= 1 for w in range(-10, 200, 5))
+
+
+ADT_FILE = """=====  ADT-Version 9.1 =====
+2026DEC03 081500  2.0 1006.0  30.0  2.0 2.0 2.0  NO LIMIT  OFF  OFF  -24.56 -42.63  CRVBND   N/A   N/A    -12.67  -70.94  FCST    MET7 21.9
+2026DEC03 084500  0.0    0.0   0.0  0.0 0.0 0.0  N/A  N/A   99.99  99.99  LAND     N/A   N/A   -12.70  -70.90   FCST   MET7 21.9
+2026DEC03 091500  4.5  980.0/ +0.0 / 77.0  4.5 4.6 4.7  NO LIMIT  OFF  OFF    5.10 -70.20  EYE/P    20 IR   N/A    -12.75  -70.80  ARCHER  MET7 21.9
+Successfully completed listing"""
+
+
+def test_adt_files_are_read_without_estimates_over_land():
+    a = storm_series.read_adt(ADT_FILE)
+    assert a.shape == (2, 13)
+    assert a[0, 1:9].tolist() == [-12.67, 70.94, 2.0, 1006.0, 30.0, 2.0, 2.0, 2.0]
+    assert a[1, 5] == 77 and a[1, 11] == 0 and a[1, 9:11].tolist() == [5.1, -70.2]
+    assert storm_series.read_adt("404 Not Found").shape == (0, 13)
+
+
+def test_series_inputs_use_nothing_from_later():
+    adt = storm_series.read_adt(ADT_FILE)
+
+    def inputs(hour, minute, passes=((0.0, 60.0),), table=adt):
+        when = datetime(2026, 12, 3, hour, minute, tzinfo=UTC)
+        return dict(zip(storm_series.INPUTS, storm_series.features(list(passes), table, -12.7, 70.9, when), strict=True))
+
+    assert inputs(10, 0)["adt_wind"] == 77 and inputs(10, 0)["adt_age"] == pytest.approx(0.75)
+    assert inputs(9, 30)["adt_wind"] == 30  # the estimate of 09:15 is not on the page yet
+    assert np.isnan(inputs(8, 0)["adt_wind"]) and np.isnan(inputs(23, 0)["adt_wind"])  # none yet, or too old
+    assert np.isnan(inputs(10, 0, table=None)["adt_wind"])
+    f = inputs(10, 0, [(0.0, 60.0), (24, 40), (-3, 999), (90, 999)])
+    assert (f["now"], f["highest"], f["count"], f["day_16_28"], f["abs_lat"]) == (60, 60, 2, 40, 12.7)
+
+
+@pytest.fixture(scope="module")
+def series_model(tmp_path_factory):
+    """Trees that add 30 knots when there is an ADT estimate and nothing otherwise."""
+    import joblib
+    import xgboost as xgb
+
+    x = np.zeros((200, len(storm_series.INPUTS)), np.float32)
+    age = storm_series.INPUTS.index("adt_age")
+    x[:100, age] = np.nan
+    x[100:, age] = np.linspace(0, 12, 100)
+    model = xgb.train({"learning_rate": 1, "base_score": 0, "reg_lambda": 0}, xgb.DMatrix(x, np.repeat([0.0, 30.0], 100)), 1)
+    path = tmp_path_factory.mktemp("series") / "series.joblib"
+    joblib.dump({"inputs": storm_series.INPUTS, "models": [model]}, path)
+    return str(path)
+
+
+def test_adt_is_added_when_place_and_time_are_known(infrared_checkpoint, series_model, monkeypatch):
+    monkeypatch.setattr(satellite, "get_infrared_classifier", lambda: InfraredClassifier(infrared_checkpoint, series_model))
+    asked = []
+    monkeypatch.setattr(satellite, "storm_adt", lambda *a: asked.append(a) or storm_series.read_adt(ADT_FILE))
+    image = base64.b64encode(jpeg(np.zeros((64, 64, 3), np.uint8))).decode()
+    body = {"image_base64": image, "infrared_base64": image, "live_feed_latitude": -12.7}
+
+    def answer(**extra):
+        return TestClient(app).post("/ml/v1/satellite/classify", json=body | extra).json()
+
+    old = answer()
+    assert old["model_version"] == "3.1.0" and not asked
+    new = answer(live_feed_longitude=70.9, captured_at_utc="2026-12-03T10:00:00Z")
+    assert new["model_version"] == "4.0.0" and asked == [(datetime(2026, 12, 3, 10, tzinfo=UTC), -12.7, 70.9)]
+    assert new["estimated_wind_kts"] == pytest.approx(old["estimated_wind_kts"])
+    assert new["storm_wind_kts"] != pytest.approx(old["storm_wind_kts"])

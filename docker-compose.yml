@@ -34,6 +34,8 @@ services:
       # Used only for the NASA images of the live feed. Leave it empty to use the model above for them as well.
       SATELLITE_LIVE_MODEL_PATH: ${SATELLITE_LIVE_MODEL_PATH-/app/saved_models/satellite_live/live_1.pt,/app/saved_models/satellite_live/live_2.pt}
       SATELLITE_INFRARED_MODEL_PATH: ${SATELLITE_INFRARED_MODEL_PATH-/app/saved_models/satellite_live/live_ir_1.pt,/app/saved_models/satellite_live/live_ir_2.pt}
+      # Adds the storm's earlier images and CIMSS's ADT estimates. Leave it empty to only average the images.
+      SATELLITE_SERIES_MODEL_PATH: ${SATELLITE_SERIES_MODEL_PATH-/app/saved_models/satellite_live/series_adt.joblib}
     ports:
       - "8001:8001"
     volumes:

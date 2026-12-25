@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Score the storm series model on the test storms, next to the averaged estimates that were served before.
 
-    python -m src.evaluation.satellite_series_test images_dir index.csv night_test.csv series.joblib report.json --nets a.pt b.pt
+    python -m src.evaluation.satellite_series_test images_dir index.csv adt.npz series.joblib report.json --nets a.pt b.pt
 
 Rules: ml/evaluation_reports/satellite_live/pass_mark_infrared.md
 """
@@ -19,36 +19,46 @@ from src.evaluation.satellite_history_test import with_history
 from src.preprocessing.tcir_preprocessor import wind_to_class
 from src.training.satellite_live import train as colour
 from src.training.satellite_live import train_infrared as infrared
-from src.training.satellite_live.train_series import GROUPS, STARTS, estimate, hours, night_winds, scores, table
+from src.training.satellite_live.train_series import GROUPS, INPUTS, STARTS, estimate, scores, table, when
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", type=Path)
     parser.add_argument("index")
-    parser.add_argument("night")
+    parser.add_argument("adt", type=Path)
     parser.add_argument("series", type=Path)
     parser.add_argument("report", type=Path)
     parser.add_argument("--nets", type=Path, nargs="+", required=True)
+    parser.add_argument("--alone", type=Path, help="saved estimates of the same networks (.test.npz), instead of running them again")
     args = parser.parse_args()
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
     rows, first = colour.load(args.folder, args.index)
-    data = infrared.Images(first, infrared.load_infrared(args.folder, args.index, rows))
     wind, sid = np.array([float(r["wind"]) for r in rows]), np.array([r["sid"] for r in rows])
-    alone = np.zeros(len(rows))
-    for path in args.nets:
-        saved = torch.load(path, map_location="cpu", weights_only=True)
-        net = infrared.build(saved["backbone"], pretrained=False)
-        net.load_state_dict({k: v.float() if v.is_floating_point() else v for k, v in saved["state"].items()})
-        alone += infrared.predict(net.to(device), data, np.arange(len(rows)), device, batch=8)[1] / len(args.nets)
-    night = infrared.load_night(args.folder, [args.night])
-    x = table(rows, alone, night, night_winds(night, args.nets, device))
-    new, old = estimate(joblib.load(args.series)["models"], x), with_history(alone, sid, hours(rows))
+    if args.alone:
+        saved = np.load(args.alone)
+        if not (np.array_equal(saved["sid"], sid) and np.allclose(saved["wind"], wind)):
+            raise SystemExit("The saved estimates belong to other images.")
+        alone = saved["alone"]
+    else:
+        data = infrared.Images(first, infrared.load_infrared(args.folder, args.index, rows))
+        alone = np.zeros(len(rows))
+        for path in args.nets:
+            saved = torch.load(path, map_location="cpu", weights_only=True)
+            net = infrared.build(saved["backbone"], pretrained=False)
+            net.load_state_dict({k: v.float() if v.is_floating_point() else v for k, v in saved["state"].items()})
+            alone += infrared.predict(net.to(device), data, np.arange(len(rows)), device, batch=8)[1] / len(args.nets)
+    x = table(rows, alone, np.load(args.adt))
+    has = ~np.isnan(x[:, INPUTS.index("adt_wind")])
+    hours = np.array([when(r).timestamp() / 3600 for r in rows])
+    new, old = estimate(joblib.load(args.series)["models"], x), with_history(alone, sid, hours)
     np.savez(args.series.with_suffix(".test.npz"), sid=sid, wind=wind, alone=alone, old=old, new=new)
 
-    report: dict = {"images": len(rows), "storms": len(set(sid)), "night_images": len(night), "nets": [p.name for p in args.nets],
-                    "served": scores(wind, old), "series": scores(wind, new)}
+    report: dict = {"images": len(rows), "storms": len(set(sid)), "with_adt": int(has.sum()), "nets": [p.name for p in args.nets],
+                    "served": scores(wind, old), "series": scores(wind, new),
+                    "images_with_adt": {"served": scores(wind[has], old[has]), "series": scores(wind[has], new[has])},
+                    "images_without_adt": {"served": scores(wind[~has], old[~has]), "series": scores(wind[~has], new[~has])}}
     for name, true, said, count in (
         ("classes", wind_to_class(wind), np.searchsorted(STARTS, new, "right"), 8),
         ("groups", np.searchsorted(GROUPS, wind, "right"), np.searchsorted(GROUPS, new, "right"), 4),

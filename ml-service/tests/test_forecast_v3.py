@@ -181,3 +181,27 @@ def test_an_unreachable_archive_is_not_an_error(monkeypatch):
     monkeypatch.setattr(weather, "_first", refuse)
     assert weather.storm_aids(START, 15.0, 130.0) is None
     assert weather.storm_aids(datetime(2005, 9, 1, tzinfo=UTC), 15.0, 130.0) == {}
+
+
+def test_adt_is_found_by_the_storm_number_and_checked_by_its_place(monkeypatch):
+    track = "\n".join(f"SH, 05, 202612030{h},   , BEST,   0, 127S,  709E,  45, 995, TS" for h in (0, 6))
+    line = "2026DEC03 0{}1500  2.0 1006.0  30.0  2.0 2.0 2.0  NO LIMIT  OFF  OFF  -24.56 -42.63  CRVBND   N/A   N/A    {}  {}  FCST    MET7 21.9"
+    pages = {"archive2026/05S-list.txt": "\n".join(line.format(h, "-12.67", "-70.94") for h in range(5)),
+             "05P-list.txt": "\n".join(line.format(h, "-12.67", "-170.94") for h in range(5))}
+
+    def page(self, url):
+        text = pages.get(url.removeprefix(weather.ADT_URL))
+        return httpx.Response(200 if text else 404, text=text or "", request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(weather, "_season_tracks", lambda *a: {"sh052027": track})
+    monkeypatch.setattr(httpx.Client, "get", page)
+    when = datetime(2026, 12, 3, 5, tzinfo=UTC)
+    assert weather.storm_adt(when, -12.7, 70.9)[0, 2] == 70.94
+    assert weather.storm_adt(when, -12.7, 90.0) is None
+    assert weather.storm_adt(when + timedelta(days=3), -12.7, 70.9) is None
+
+    def refuse(self, url):
+        raise httpx.ConnectError("offline")
+
+    monkeypatch.setattr(httpx.Client, "get", refuse)
+    assert weather.storm_adt(when, -12.7, 70.9) is None
