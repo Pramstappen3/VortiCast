@@ -13,7 +13,7 @@ from torchvision import models
 
 from app.api.endpoints import satellite
 from app.main import app
-from app.services.live_classifier import LiveClassifier
+from app.services.live_classifier import InfraredClassifier, LiveClassifier, class_of_wind
 
 
 @pytest.fixture(scope="module")
@@ -22,6 +22,15 @@ def checkpoint(tmp_path_factory):
     net = models.convnext_tiny(weights=None)
     net.classifier[-1] = nn.Linear(net.classifier[-1].in_features, 9)
     path = tmp_path_factory.mktemp("live") / "live.pt"
+    torch.save({"backbone": "convnext_tiny", "state": {k: v.half() for k, v in net.state_dict().items()}}, path)
+    return str(path)
+
+
+@pytest.fixture(scope="module")
+def infrared_checkpoint(tmp_path_factory):
+    torch.manual_seed(1)
+    net = InfraredClassifier("")._build()
+    path = tmp_path_factory.mktemp("infrared") / "infrared.pt"
     torch.save({"backbone": "convnext_tiny", "state": {k: v.half() for k, v in net.state_dict().items()}}, path)
     return str(path)
 
@@ -56,3 +65,25 @@ def test_only_live_feed_images_go_to_the_live_model(checkpoint, monkeypatch):
     assert used(LiveClassifier(checkpoint), live_feed_latitude=12.0) == "live_nasa_convnext_tiny"
     assert used(LiveClassifier(checkpoint)) == "uploads"
     assert used(LiveClassifier(""), live_feed_latitude=12.0) == "uploads"
+
+
+def test_the_infrared_model_needs_both_images(checkpoint, infrared_checkpoint, monkeypatch):
+    monkeypatch.setattr(satellite, "get_live_classifier", lambda: LiveClassifier(checkpoint))
+    image = base64.b64encode(jpeg(np.zeros((64, 64, 3), np.uint8))).decode()
+    body = {"image_base64": image, "live_feed_latitude": 12.0}
+
+    def answer(paths, **extra):
+        monkeypatch.setattr(satellite, "get_infrared_classifier", lambda: InfraredClassifier(paths))
+        return TestClient(app).post("/ml/v1/satellite/classify", json=body | extra)
+
+    assert answer(infrared_checkpoint, infrared_base64=image).json()["model_name"] == "live_nasa_infrared_convnext"
+    assert answer(infrared_checkpoint).json()["model_name"] == "live_nasa_convnext_tiny"
+    assert answer("", infrared_base64=image).json()["model_name"] == "live_nasa_convnext_tiny"
+    assert answer(infrared_checkpoint, infrared_base64="AAAA").status_code == 422
+
+
+def test_the_class_follows_from_the_wind():
+    winds = [15, 24, 35, 50, 80, 100, 130, 160]
+    assert [class_of_wind(w)[0] for w in winds] == ["T1.5", "T2", "T3", "T4", "T5", "T6", "T7", "T8"]
+    assert all(0 < class_of_wind(w)[1] < 1 for w in range(0, 200, 5))
+    assert class_of_wind(77)[1] > class_of_wind(64)[1]  # surer in the middle of a class than at its edge

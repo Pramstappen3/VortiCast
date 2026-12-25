@@ -84,7 +84,8 @@ public class IngestionController {
         @RequestParam("storm_id") Integer stormId,
         @RequestParam("source") String source,
         @RequestParam("captured_at_utc") Instant capturedAtUtc,
-        @RequestParam("file") MultipartFile file
+        @RequestParam("file") MultipartFile file,
+        @RequestParam(name = "infrared", required = false) MultipartFile infrared
     ) throws IOException {
         ResponseEntity<Object> authError = validateInternalToken(token);
         if (authError != null) {
@@ -92,10 +93,11 @@ public class IngestionController {
         }
         String contentType = file.getContentType();
         if (file.isEmpty() || contentType == null || !IMAGE_TYPES.contains(contentType)
-            || !source.matches("[A-Za-z0-9_-]{1,64}")) {
+            || !source.matches("[A-Za-z0-9_-]{1,64}")
+            || (infrared != null && !"image/png".equals(infrared.getContentType()))) {
             return ResponseEntity.badRequest().body(Map.of(
                 "error", "INVALID_IMAGE",
-                "message", "Send a non-empty PNG or JPEG with a short source name."
+                "message", "Send a non-empty PNG or JPEG with a short source name. The infrared image must be a PNG."
             ));
         }
         Storm storm = stormRepository.findById(Objects.requireNonNull(stormId))
@@ -112,6 +114,9 @@ public class IngestionController {
             return ResponseEntity.ok(Map.of("image_id", image.getId(), "status", "ALREADY_ANALYZED"));
         }
 
+        if (infrared != null && !infrared.isEmpty()) {
+            imageService.storeInfrared(image, infrared.getBytes());
+        }
         SatelliteAnalysisRecord analysis = imageService.analyze(image, null);
         return ResponseEntity.ok(Map.of(
             "image_id", image.getId(),

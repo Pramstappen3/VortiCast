@@ -5,7 +5,7 @@ import base64
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
-from app.services.live_classifier import get_live_classifier
+from app.services.live_classifier import get_infrared_classifier, get_live_classifier
 from app.services.satellite_classifier import (
     SatelliteModelUnavailableError,
     get_satellite_classifier,
@@ -20,6 +20,9 @@ class SatelliteClassifyRequest(BaseModel):
     live_feed_latitude: float | None = Field(
         default=None, ge=-90, le=90,
         description="Latitude of the storm, only for images made by the live feed. They get their own model.",
+    )
+    infrared_base64: str | None = Field(
+        default=None, description="PNG with the infrared image of the same pass and area, only for live feed images.",
     )
 
 
@@ -51,8 +54,14 @@ def classify_satellite_image(request: SatelliteClassifyRequest) -> SatelliteClas
         ) from exc
 
     try:
-        live = get_live_classifier()
-        if request.live_feed_latitude is not None and live.available:
+        live, infrared = get_live_classifier(), get_infrared_classifier()
+        if request.live_feed_latitude is not None and request.infrared_base64 and infrared.available:
+            try:
+                heat = base64.b64decode(request.infrared_base64, validate=True)
+            except ValueError as exc:
+                raise ValueError("Invalid base64 infrared image.") from exc
+            result = infrared.predict(raw, heat, request.live_feed_latitude)
+        elif request.live_feed_latitude is not None and live.available:
             result = live.predict(raw, request.live_feed_latitude)
         else:
             result = get_satellite_classifier().predict(raw)

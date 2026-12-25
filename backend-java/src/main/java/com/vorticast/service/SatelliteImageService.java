@@ -83,6 +83,15 @@ public class SatelliteImageService {
         return imageRepository.save(image);
     }
 
+    /** Keeps the infrared image of the same pass next to the colour image, where {@link #analyze} finds it. */
+    public void storeInfrared(SatelliteImage image, byte[] png) throws IOException {
+        Files.write(infraredPath(image), png);
+    }
+
+    private static Path infraredPath(SatelliteImage image) {
+        return Path.of(image.getStoredPath() + ".infrared.png");
+    }
+
     /** Never throws when the model fails: the returned record says FAILED and why. */
     public SatelliteAnalysisRecord analyze(SatelliteImage image, UserAccount requestedBy) {
         SatelliteAnalysisRecord rec = new SatelliteAnalysisRecord();
@@ -102,6 +111,10 @@ public class SatelliteImageService {
                 // Only the hemisphere matters to the live model, so any position near the end of the track will do
                 observationRepository.findFirstByStormIdOrderByTimestampUtcDesc(image.getStorm().getId())
                     .ifPresent(o -> request.put("live_feed_latitude", o.getLatitude()));
+                Path infrared = infraredPath(image);
+                if (Files.isRegularFile(infrared)) {
+                    request.put("infrared_base64", Base64.getEncoder().encodeToString(Files.readAllBytes(infrared)));
+                }
             }
             String payload = objectMapper.writeValueAsString(request);
             @SuppressWarnings("unchecked")

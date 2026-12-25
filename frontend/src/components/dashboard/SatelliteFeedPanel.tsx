@@ -82,7 +82,7 @@ export const SatelliteFeedPanel: React.FC<{ cyclone: Cyclone | null }> = ({ cycl
         )}
         <p className="mt-3 text-[11px] text-slate-500">
           Each satellite passes over a storm about once a day in daylight, so expect up to three new images a day. On
-          3,714 test images like these, the model was exactly right on 54% and within one class on 91%. It is not a
+          3,714 test images like these, the model was exactly right on 59% and within one class on 97%. It is not a
           substitute for official intensity estimates.
         </p>
       </CardContent>

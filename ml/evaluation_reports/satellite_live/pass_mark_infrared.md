@@ -1,0 +1,58 @@
+# Infrared for the live satellite model: rules
+
+Written on 2026-12-25 while the infrared images were downloading, before any training with them.
+
+**Idea.** The live-feed model sees only colour. NASA GIBS also has the cloud-top temperature (MODIS band 31, VIIRS band I5)
+from the same daytime pass. The new model gets it as a fourth channel. Images, storms and wind labels stay the same.
+
+**Choosing.** On training storms only: train on storms that began before 2024, compare on storms from 2024 to 2 October 2025.
+The colour-only model on the same split is the reference (`val_convnext_14`: macro F1 0.505, accuracy 0.565, mean class
+distance 0.545). Several versions may be tried. The one with the lowest mean class distance goes on.
+
+**Test.** The chosen model is trained on all training storms and scored once on the 3,714 images of the 124 test storms.
+This is the second time a live model is scored on them, which will be stated.
+
+**Pass mark.** Against the served live model on the same images: mean class distance is lower with a 95% interval
+(bootstrap over storms) that excludes zero, and macro F1 and accuracy are not lower. Otherwise the served model stays.
+
+**Longer training, added on 2026-12-25 at the project owner's request while the first infrared run was still going, before its results were read.** The same model with up to 30
+epochs, checked after each one on the held-out training storms. It stops after 8 epochs without a lower mean class distance and
+keeps the best epoch. The final model is then trained with the same schedule up to that epoch. The best epoch is picked on the images
+it is compared on, which flatters this version a little.
+
+## Chosen version, written on 2026-12-25 before the test
+
+On the 1,551 held-out training images. "Cut-offs" means that the class follows from the estimated wind, scored by five-fold
+cross-validation over storms (mean of five splits).
+
+| Model | Macro F1 | Accuracy | Class distance | Wind error |
+|---|---:|---:|---:|---:|
+| Colour only, 14 epochs, most likely class (as served) | 0.505 | 0.565 | 0.545 | 7.7 kt |
+| Infrared, 14 epochs, most likely class | 0.521 | 0.586 | 0.513 | 7.0 kt |
+| Infrared, up to 30 epochs (best: 25), most likely class | 0.546 | 0.597 | 0.492 | 7.1 kt |
+| Colour + infrared 14, cut-offs | 0.609 | 0.616 | 0.419 | 6.8 kt |
+| Colour + infrared 14 + infrared 30, cut-offs | 0.618 | 0.619 | 0.415 | 6.7 kt |
+| **Infrared 14 + infrared 30, cut-offs** | **0.621** | **0.630** | **0.410** | 6.9 kt |
+
+**Why cut-offs.** With the most likely class, T2 was never chosen: it is only 5 kt wide, so a neighbour was always more likely.
+
+**Goes to the test:** the mean wind of two infrared models trained on all training storms, one with 14 epochs (seed 1) and one with
+the 30-epoch schedule stopped after epoch 25 (seed 2). Classes start at 22, 26, 42, 62, 93, 115 and 140.4 kt. The first five are fitted on all
+held-out images, the last two are the official limits, because there are too few strong storms to fit them.
+
+## Outcome
+
+Scored once on 2026-12-25 (`test_infrared.json`): 3,714 images of 123 test storms. This was the second time that a live model was scored on them.
+
+| On the same images | Served live model (colour) | Colour + infrared |
+|---|---:|---:|
+| Macro F1 | 0.477 | **0.592** |
+| Macro precision / recall | 0.454 / 0.529 | **0.587 / 0.607** |
+| Exactly right | 53.6% | **59.2%** |
+| Within one class | 91.2% | **96.9%** |
+| Mean class distance | 0.559 | **0.440** |
+| Mean wind error | 7.6 kt | **6.7 kt** |
+
+**It passes.** The change in mean class distance is -0.147 to -0.091 (95% interval over storms). Part of the gain in macro F1 comes from
+taking the class from the wind: with the most likely class the same two networks reach 0.543, because T2 is never chosen. The stated
+confidence is too low for uncertain images and slightly too high (65% against 58%) in the range from 60% to 70%.

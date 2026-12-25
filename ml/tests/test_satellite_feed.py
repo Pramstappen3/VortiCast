@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import pytest
+import requests
 from PIL import Image
 
 from src.live import satellite_feed as feed
@@ -58,8 +59,9 @@ class FakeFeed(LiveFeed):
                               for f in self.fixes]}
         return {"items": self.images}
 
-    def _send(self, storm_id, p, image):
+    def _send(self, storm_id, p, image, infrared):
         self.sent.append((p.source, p.time))
+        self.infrared = infrared
         return {"status": "COMPLETED"}
 
 
@@ -68,7 +70,7 @@ STORM = {"id": 1, "name": "TEST"}
 
 
 def test_only_new_or_failed_images_are_sent(monkeypatch):
-    monkeypatch.setattr(feed, "download", lambda *_: Image.fromarray(np.full((80, 80, 3), 120, np.uint8)))
+    monkeypatch.setattr(feed, "download", lambda *_, **__: Image.fromarray(np.full((80, 80, 3), 120, np.uint8)).convert("RGBA"))
     images = [
         {"source": "VIIRS_NOAA20", "captured_at_utc": "2026-12-10T16:21:00Z", "latest_analysis": {"status": "COMPLETED"}},
         {"source": "VIIRS_NOAA21", "captured_at_utc": "2026-12-10T16:21:00Z", "latest_analysis": {"status": "FAILED"}},
@@ -78,6 +80,21 @@ def test_only_new_or_failed_images_are_sent(monkeypatch):
     live.process_storm(STORM, at(9), at(12))
     # The times differ by minutes from the estimate, and a retry keeps the stored one.
     assert sorted(live.sent) == [("MODIS_AQUA", at(10, 16, 30)), ("VIIRS_NOAA21", at(10, 16, 21))]
+
+
+def test_an_image_is_sent_without_infrared_when_that_is_missing(monkeypatch):
+    def only_colour(_, p, infrared=False):
+        if infrared:
+            raise requests.ConnectionError
+        return Image.fromarray(np.full((80, 80, 3), 120, np.uint8))
+
+    monkeypatch.setattr(feed, "download", only_colour)
+    live = FakeFeed(FIXES)
+    live.process_storm(STORM, at(9), at(12))
+    assert live.sent and live.infrared is None
+
+    monkeypatch.setattr(feed, "download", lambda *_, **__: Image.new("RGBA", (206, 206)))  # empty
+    assert live._infrared("TEST", feed.SatellitePass("MODIS_AQUA", at(10), at(10), 15, -45)) is None
 
 
 def test_images_with_gaps_are_never_sent_and_old_ones_not_retried(monkeypatch):
