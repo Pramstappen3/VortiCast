@@ -161,3 +161,37 @@ for lack of graphics memory before anything was scored. ADT was there for 2,609 
 | Mean wind error | 5.91 kt | 4.93 kt (-1.27 to -0.69) |
 
 **It passes** and is served as 4.0.0. The eight classes as a whole did not improve: T7 and T8 did, but the F1 of T1.5 fell from 0.65 to 0.50.
+
+# Next round: with 3-hourly geostationary pictures (written on 2026-12-26, before any test)
+
+**Idea.** NOAA's [GridSat-B1](https://www.ncei.noaa.gov/products/gridded-geostationary-brightness-temperature) has infrared pictures of the whole
+globe every 3 hours. A ConvNeXt-Tiny (the middle 96 of 0.07 degree pixels, 8 epochs) learned the wind from the pictures around every storm at
+that moment, 65,000 to 90,000 pictures with extra ones of storms of 115 kt or more. The model of 4.0.0 then also gets its estimates from four
+pictures: the newest that is at least an hour old, and those 6, 12 and 24 hours before it. As before, the learning uses only estimates of
+storms that the network had not seen.
+
+**Against 4.0.0:** on the 1,551 validation images macro F1 of the classes 0.706 to 0.721 (95% interval of the change -0.010 to +0.035), of the
+groups 0.832 to 0.836, wind error 4.96 to 4.87 kt (-0.20 to +0.01), so within chance. On all 14,096 training images, cross-validated by storm:
+0.613 to 0.625 (+0.005 to +0.020), 0.827 to 0.835 (+0.005 to +0.013), 5.71 to 5.44 kt (-0.30 to -0.23). A first network with a wider view, and
+both together, gave the same.
+
+**Pass mark.** One test on the 3,714 test images against 4.0.0: lower mean wind error with a 95% interval over storms that excludes zero, and
+macro F1 not lower for the classes nor for the groups. It is the sixth time that a live model is scored on these storms. The archive ends one
+month before today, so the app would read NOAA's hourly mosaic (GMGSI) instead. On 369 pictures from 2024 and 2025 both gave nearly the same
+estimates (correlation 0.993, error 8.1 against 7.8 kt).
+
+## Outcome with the 3-hourly pictures
+
+Scored once on 2026-12-26 (`test_series_geo.json`), next to 4.0.0: macro F1 of the classes 0.643 against 0.642, of the groups 0.842 against
+0.840, wind error 4.85 against 4.93 kt (95% interval of the change -0.15 to -0.01). It passes the mark, but the gain is too small to be worth
+four more downloads per image, so **4.0.0 stays in the app**.
+
+# High confidence for the strength group (written on 2026-12-26, before the check)
+
+A strength group of 4.0.0 is called "high confidence" when its stated chance is at least **0.75**. The model stays the same. In
+cross-validation on the training storms that is 70% of the images: macro F1 0.90, 90% right. It is shown in the app if, on the test images, at
+least 85% of these groups are right and their macro F1 is at least 0.85. The share of the images is always reported with it. This uses the
+estimates saved from the test of 4.0.0.
+
+**Outcome** (`test_group_confidence.json`): 71% of the 3,714 images, 91.8% right, macro F1 0.919 (95% interval 0.895 to 0.938). The other
+29% are right 63% of the time, macro F1 0.60. It passes and is shown.

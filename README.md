@@ -267,9 +267,10 @@ The ML service serves v3.2.0 unless `VORTICAST_MODEL_VERSION` is set to `3.1.0`,
 | v3.1.0, all | 100% | 72% | 0.73 |
 | v3.2.0, all | 100% | 73% | 0.73 |
 | **v3.2.0, when it is sure** | **63%** | **83%** | **0.84** |
+| **v3.2.0, high confidence (chance of 82% or more)** | **44%** | **88%** | **0.88** |
 | v3.2.0, when it is not sure | 37% | 56% | 0.54 |
 
-Always quote the 0.84 together with its share. The hurricane models were also tried for the wind forecast, but missed the pass mark, so they are not used there.
+Always quote the 0.84 and the 0.88 together with their shares. The hurricane models were also tried for the wind forecast, but missed the pass mark, so they are not used there.
 
 **Error ranges.** Each forecast has its own 70% range for position and wind. On the held-out storms they contained 68% of the positions and 70% of the winds.
 
@@ -362,9 +363,9 @@ The last step does not change the class score, and the weakest class (T1.5) got 
 
 These numbers cannot be compared with the 0.41 above, because the images are different.
 
-**Strength groups.** The same estimated wind also gives one of four groups, which the page shows first: below storm strength (under 34 kt), storm (34 to 63), hurricane (64 to 95) and major hurricane (96 or more). On the same 3,714 images the group is exactly right for 83%, with macro F1 0.84 (95% interval 0.82 to 0.86). It was 79% and 0.80 without ADT. Four groups are an easier task than eight classes, so do not compare this with the table above.
+**Strength groups.** The same estimated wind also gives one of four groups, which the page shows first: below storm strength (under 34 kt), storm (34 to 63), hurricane (64 to 95) and major hurricane (96 or more). On the same 3,714 images the group is exactly right for 83%, with macro F1 0.84 (95% interval 0.82 to 0.86). It was 79% and 0.80 without ADT. Groups with a stated chance of 75% or more are marked **high confidence**: 71% of the images, 92% right, macro F1 0.92 (95% interval 0.90 to 0.94). The other 29% are right 63% of the time. Four groups are an easier task than eight classes, so do not compare this with the table above.
 
-The test storms were scored five times for live models: once for each of the last four rows, and once for a model that also read night images. That one missed its pass mark and is not used. The ML service loads the checkpoints in `SATELLITE_INFRARED_MODEL_PATH` and the XGBoost model in `SATELLITE_SERIES_MODEL_PATH`. Leave the second one empty to go back to the average. When an image has no infrared partner it uses the colour-only ones in `SATELLITE_LIVE_MODEL_PATH`, and without those the photo model. Rules and results: `ml/evaluation_reports/satellite_live/`.
+The test storms were scored six times for live models: once for each of the last four rows, once for a model that also read night images, and once for a model that also read 3-hourly geostationary images. The night model missed its pass mark. The other gained too little to be worth its downloads (groups 0.842 against 0.840), so neither is used. The ML service loads the checkpoints in `SATELLITE_INFRARED_MODEL_PATH` and the XGBoost model in `SATELLITE_SERIES_MODEL_PATH`. Leave the second one empty to go back to the average. When an image has no infrared partner it uses the colour-only ones in `SATELLITE_LIVE_MODEL_PATH`, and without those the photo model. Rules and results: `ml/evaluation_reports/satellite_live/`.
 
 ### Live Satellite Feed — Experimental
 The `live-feed` container (`ml/src/live/satellite_feed.py`) looks for new data every 30 minutes:
