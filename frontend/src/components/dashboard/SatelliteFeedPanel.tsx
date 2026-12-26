@@ -7,6 +7,9 @@ import { Badge } from '../ui/Badge';
 import { Card, CardContent, CardHeader } from '../ui/Card';
 
 const CHECK_EVERY_MS = 5 * 60 * 1000;
+/** Groups with at least this chance are called high confidence. Measured for this model version only. */
+const HIGH_CHANCE = 0.75;
+const HIGH_FOR = '4.0.0';
 const SHOWN = 6;
 
 export const SatelliteFeedPanel: React.FC<{ cyclone: Cyclone | null }> = ({ cyclone }) => {
@@ -69,6 +72,9 @@ export const SatelliteFeedPanel: React.FC<{ cyclone: Cyclone | null }> = ({ cycl
                     {done && analysis.strength_group && (
                       <div className="pb-1">
                         <div className="text-sm font-bold text-slate-100">{analysis.strength_group}</div>
+                        {analysis.model_version === HIGH_FOR && (analysis.group_confidence ?? 0) >= HIGH_CHANCE && (
+                          <Badge variant="emerald" size="sm">High confidence</Badge>
+                        )}
                         <div>
                           {Math.round((analysis.group_confidence ?? 0) * 100)}% confidence, about{' '}
                           {formatWindSpeed(Math.round(Math.max(0, analysis.storm_wind_kts ?? 0)))}
@@ -91,7 +97,8 @@ export const SatelliteFeedPanel: React.FC<{ cyclone: Cyclone | null }> = ({ cycl
         )}
         <p className="mt-3 text-[11px] text-slate-500">
           Each satellite passes over a storm about once a day in daylight, so expect up to five new images a day. On
-          3,714 test images like these, the strength group was right on 83%. The finer T-number was exactly right on 63%
+          3,714 test images like these, the strength group was right on 83%. It has high confidence
+          on 71% of them, and 92% of those were right. The finer T-number was exactly right on 63%
           and within one class on 97%. The estimate combines our image models with the University of Wisconsin&apos;s
           ADT wind estimates (CIMSS) when they exist. It is not a substitute for official intensity estimates.
         </p>

@@ -127,5 +127,62 @@
     "weaken": 565,
     "hold": 856
   },
+  "high_share": 0.4366,
+  "label_v3.2_high": {
+    "forecasts": 1395,
+    "macro_f1": 0.8824,
+    "accuracy": 0.8803,
+    "macro_precision": 0.8804,
+    "macro_recall": 0.8863,
+    "wrong_way": 0.0057,
+    "weaken": {
+      "precision": 0.8741,
+      "recall": 0.9574,
+      "f1": 0.9139,
+      "n": 399
+    },
+    "hold": {
+      "precision": 0.8673,
+      "recall": 0.8189,
+      "f1": 0.8424,
+      "n": 519
+    },
+    "strengthen": {
+      "precision": 0.8996,
+      "recall": 0.8826,
+      "f1": 0.891,
+      "n": 477
+    }
+  },
+  "label_v3.2_sure_not_high": {
+    "forecasts": 633,
+    "macro_f1": 0.7084,
+    "accuracy": 0.7267,
+    "macro_precision": 0.7199,
+    "macro_recall": 0.7004,
+    "wrong_way": 0.0095,
+    "weaken": {
+      "precision": 0.6953,
+      "recall": 0.6899,
+      "f1": 0.6926,
+      "n": 129
+    },
+    "hold": {
+      "precision": 0.7377,
+      "recall": 0.7918,
+      "f1": 0.7638,
+      "n": 341
+    },
+    "strengthen": {
+      "precision": 0.7266,
+      "recall": 0.6196,
+      "f1": 0.6689,
+      "n": 163
+    }
+  },
+  "high_macro_f1_95": [
+    0.8534,
+    0.9057
+  ],
   "passed": false
 }

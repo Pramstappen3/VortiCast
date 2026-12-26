@@ -11,10 +11,13 @@ import { PredictionRun } from '../types/prediction';
 const MEASURED: Record<string, { cutoffKts: number; Strengthen: number; Hold: number; Weaken: number }> = {
   'BaselineRidgeIntensityModel 2.0.0': { cutoffKts: 6, Strengthen: 43, Hold: 52, Weaken: 68 },
   'MultiWeatherIntensityModel 3.1.0': { cutoffKts: 7, Strengthen: 73, Hold: 70, Weaken: 75 },
-  'MultiWeatherIntensityModel 3.2.0': { cutoffKts: 7, Strengthen: 86, Hold: 81, Weaken: 83 }, // when it is sure (63% of the time)
+  'MultiWeatherIntensityModel 3.2.0': { cutoffKts: 7, Strengthen: 73, Hold: 74, Weaken: 70 }, // when it is sure, but not highly
   'GfsCorrectedIntensityModel 3.2.0': { cutoffKts: 7, Strengthen: 74, Hold: 68, Weaken: 74 },
   'GfsCorrectedIntensityModel 3.1.0': { cutoffKts: 7, Strengthen: 74, Hold: 68, Weaken: 74 },
 };
+/** Sure labels with at least this chance are called high confidence: 44% of the test forecasts, macro F1 0.88. */
+const HIGH_CHANCE = 0.82;
+const HIGH_HIT_RATE = { Strengthen: 90, Hold: 87, Weaken: 87 };
 const MEANING = {
   Strengthen: 'wind rises by 10 kt or more',
   Hold: 'wind changes by less than 10 kt',
@@ -27,6 +30,7 @@ export interface IntensityTrend {
   changeKts: number;
   hitRatePercent: number; // how often this label was right on held-out storms
   meaning: string;
+  highConfidence?: boolean;
   unsure?: { chancePercent: number; reasons: string[] }; // set when the model does not commit to the label
 }
 
@@ -43,8 +47,10 @@ export function getIntensityTrend(prediction: PredictionRun, cyclone: Cyclone): 
   const changeKts = Math.round((point.windSpeedKnots - wind) * 10) / 10;
   const own = prediction.intensityLabel;
   if (own) {
+    const highConfidence = own.sure && own.chances[own.name] >= HIGH_CHANCE;
     return {
-      name: own.name, changeKts, hitRatePercent: measured[own.name], meaning: MEANING[own.name],
+      name: own.name, changeKts, meaning: MEANING[own.name], highConfidence,
+      hitRatePercent: highConfidence ? HIGH_HIT_RATE[own.name] : measured[own.name],
       unsure: own.sure ? undefined : { chancePercent: Math.round(own.chances[own.name] * 100), reasons: own.reasons },
     };
   }

@@ -23,6 +23,7 @@ from src.training.forecast_v3.train_expert import add_aids, label, mean
 from src.training.forecast_v3.train_final import apply_second, with_ecmwf
 
 CUTOFF = 7.0  # of 3.1.0, on its wind forecast
+HIGH = 0.82  # chance from which a label is called high confidence
 
 
 def main() -> None:
@@ -79,6 +80,11 @@ def main() -> None:
         "sure_share": sure.mean(), "label_v3.2_sure": describe(said, sure), "label_v3.2_not_sure": describe(said, ~sure),
         "said": dict(Counter(np.array(["weaken", "hold", "strengthen"])[said[sure]].tolist())),
     }
+    high = (own & (k.chance >= HIGH)).to_numpy()
+    report |= {"high_share": high.mean(), "label_v3.2_high": describe(said, high), "label_v3.2_sure_not_high": describe(said, sure & ~high)}
+    changes = np.array([f1_score(true[high], said[high], average="macro", sample_weight=np.bincount(d, minlength=where.max() + 1)[where][high])
+                        for d in np.random.default_rng(1).integers(0, where.max() + 1, (2000, where.max() + 1))])
+    report["high_macro_f1_95"] = np.percentile(changes, [2.5, 97.5]).tolist()
     report["passed"] = bool(report["wind_mae"]["change_95"][1] < 0 and report["label_v3.2_all"]["macro_f1"] >= report["label_v3.1"]["macro_f1"])
     report = json.loads(json.dumps(report, default=float), parse_float=lambda v: round(float(v), 4))
     report_file.write_text(json.dumps(report, indent=2) + "\n")

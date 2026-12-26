@@ -172,11 +172,13 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
                 </>
               ) : (
               <p className="text-[11px] text-slate-400">
-                &ldquo;{trend.name}&rdquo; means the {windText(trend.meaning)}. It was right {trend.hitRatePercent}% of the time on
-                storms the model had not seen.
+                &ldquo;{trend.name}&rdquo; means the {windText(trend.meaning)}. {trend.highConfidence
+                  ? `High confidence labels like this one were right ${trend.hitRatePercent}% of the time on storms the model had not seen. About 44% of its forecasts reach this level.`
+                  : `It was right ${trend.hitRatePercent}% of the time on storms the model had not seen.`}
               </p>
               )}
             </div>
+            {trend.highConfidence && <Badge variant="emerald" size="sm">High confidence</Badge>}
             <Badge variant="amber" size="sm">Experimental</Badge>
           </div>
         )}

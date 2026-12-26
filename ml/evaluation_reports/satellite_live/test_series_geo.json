@@ -1,0 +1,90 @@
+{
+ "images": 3714,
+ "storms": 123,
+ "with_pictures": 3272,
+ "spread": [
+  4.75,
+  0.038
+ ],
+ "served_4.0.0": {
+  "macro_f1": 0.642,
+  "f1_per_class": [
+   0.5,
+   0.36,
+   0.67,
+   0.65,
+   0.72,
+   0.74,
+   0.76,
+   0.74
+  ],
+  "accuracy": 0.628,
+  "within_one": 0.969,
+  "distance": 0.402,
+  "wind_mae_kts": 4.93,
+  "groups_macro_f1": 0.84,
+  "groups_f1": [
+   0.86,
+   0.8,
+   0.79,
+   0.91
+  ],
+  "groups_accuracy": 0.834
+ },
+ "with_pictures_scores": {
+  "macro_f1": 0.643,
+  "f1_per_class": [
+   0.44,
+   0.37,
+   0.68,
+   0.69,
+   0.75,
+   0.73,
+   0.74,
+   0.74
+  ],
+  "accuracy": 0.635,
+  "within_one": 0.975,
+  "distance": 0.391,
+  "wind_mae_kts": 4.85,
+  "groups_macro_f1": 0.842,
+  "groups_f1": [
+   0.85,
+   0.8,
+   0.8,
+   0.91
+  ],
+  "groups_accuracy": 0.833
+ },
+ "classes": {
+  "macro_precision": 0.667,
+  "macro_recall": 0.651
+ },
+ "groups": {
+  "macro_precision": 0.838,
+  "macro_recall": 0.847
+ },
+ "interval_95": {
+  "wind_mae_change": [
+   -0.153,
+   -0.011
+  ],
+  "macro_f1_change": [
+   -0.015,
+   0.017
+  ],
+  "groups_macro_f1_change": [
+   -0.005,
+   0.009
+  ],
+  "macro_f1": [
+   0.587,
+   0.686
+  ],
+  "groups_macro_f1": [
+   0.816,
+   0.863
+  ]
+ },
+ "passed": true
+}

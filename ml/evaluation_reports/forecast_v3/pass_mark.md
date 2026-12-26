@@ -126,3 +126,13 @@ Scored once on 2026-12-25 (`test_v32.json`): 3,195 wind forecasts of 122 test st
 
 **It does not pass**: the wind error is lower, but the interval includes zero. The gain over all forecasts is not certain either. What does
 hold on the test storms is the split into sure and not sure.
+
+# High confidence (written on 2026-12-26, before the check)
+
+A sure label of 3.2.0 is also called "high confidence" when its chance is at least **0.82**. The models stay the same. In cross-validation on
+the training storms that is the surest 40% of the forecasts since 2024: macro F1 0.90, 90% right. It is shown in the app if, on the test
+storms, at least 85% of these labels are right and their macro F1 is at least 0.85. The share of the forecasts is always reported with it.
+The test storms were used for 3.2.0 before.
+
+**Outcome** (`test_v32.json`): 44% of the 3,195 forecasts, 88.0% right, macro F1 0.882 (95% interval 0.853 to 0.906). The sure labels below
+that limit are right 73% of the time, macro F1 0.71. It passes and is shown.

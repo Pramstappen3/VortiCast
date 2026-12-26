@@ -1,0 +1,79 @@
+{
+ "images": 3714,
+ "storms": 123,
+ "high_from": 0.75,
+ "high_share": 0.71,
+ "all": {
+  "images": 3714,
+  "macro_f1": 0.84,
+  "macro_f1_95": [
+   0.815,
+   0.861
+  ],
+  "accuracy": 0.834,
+  "stated": 0.828,
+  "macro_precision": 0.835,
+  "macro_recall": 0.847,
+  "f1_per_group": [
+   0.86,
+   0.8,
+   0.79,
+   0.91
+  ],
+  "images_per_group": [
+   1326,
+   1426,
+   538,
+   424
+  ]
+ },
+ "high": {
+  "images": 2636,
+  "macro_f1": 0.919,
+  "macro_f1_95": [
+   0.895,
+   0.938
+  ],
+  "accuracy": 0.918,
+  "stated": 0.909,
+  "macro_precision": 0.918,
+  "macro_recall": 0.92,
+  "f1_per_group": [
+   0.94,
+   0.89,
+   0.88,
+   0.96
+  ],
+  "images_per_group": [
+   990,
+   884,
+   379,
+   383
+  ]
+ },
+ "other": {
+  "images": 1078,
+  "macro_f1": 0.599,
+  "macro_f1_95": [
+   0.53,
+   0.655
+  ],
+  "accuracy": 0.63,
+  "stated": 0.631,
+  "macro_precision": 0.574,
+  "macro_recall": 0.65,
+  "f1_per_group": [
+   0.65,
+   0.65,
+   0.57,
+   0.54
+  ],
+  "images_per_group": [
+   336,
+   542,
+   159,
+   41
+  ]
+ },
+ "passed": true
+}
