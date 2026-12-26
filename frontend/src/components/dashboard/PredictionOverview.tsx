@@ -23,30 +23,8 @@ import {
 import { windText } from '../../utils/units';
 import { getIntensityTrend } from '../../utils/intensityTrend';
 
-type Intelligence = NonNullable<PredictionRun['intelligence']>;
-
+/** Common and usually harmless, so it is not shown. */
 const MISSING = 'MISSING_INPUT_MEASUREMENTS';
-
-function inputQualityLabel({ inputQualityStatus, warnings }: Intelligence): string {
-  if (inputQualityStatus === 'GOOD') return 'Good';
-  if (inputQualityStatus === 'INSUFFICIENT') return 'Not enough good data';
-  return warnings.some((w) => w.code === MISSING) ? 'Some readings missing' : 'Limited';
-}
-
-/** Common and usually harmless, so it is explained instead of shown as a warning. */
-function missingReadingsNote({ warnings, observationCount, reliabilityTier }: Intelligence): string | null {
-  const missing = warnings.find((w) => w.code === MISSING);
-  if (!missing) return null;
-  const [, wind, pressure] = missing.message.match(/(\d+) missing wind and (\d+) missing pressure/) ?? [];
-  const counts = wind
-    ? `Of ${observationCount} positions, ${wind} have no wind reading and ${pressure} have no pressure reading.`
-    : missing.message;
-  const effect =
-    reliabilityTier === 'HIGH' && warnings.length === 1
-      ? ' The recent readings that the forecast needs are there, so reliability stays high.'
-      : '';
-  return `${counts} This is common, because wind and pressure are often reported less often than position.${effect}`;
-}
 
 const warningTitle = (code: string) => {
   const words = code.replace(/_/g, ' ').toLowerCase();
@@ -90,7 +68,6 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
 
   const trend = getIntensityTrend(prediction, cyclone);
   const TrendIcon = trend && (trend.unsure ? HelpCircle : TREND_STYLE[trend.name].icon);
-  const missingNote = prediction.intelligence ? missingReadingsNote(prediction.intelligence) : null;
 
   return (
     <Card className="flex flex-col">
@@ -183,27 +160,9 @@ export const PredictionOverview: React.FC<PredictionOverviewProps> = ({
           </div>
         )}
 
-        {/* Intelligence Warnings & Provenance */}
+        {/* Warnings and limits */}
         {prediction.intelligence && (
           <div className="space-y-2 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-navy-950/60 border border-slate-800/80 text-slate-300">
-              <span>
-                Input quality:{' '}
-                <strong className="text-slate-100">{inputQualityLabel(prediction.intelligence)}</strong>{' '}
-                ({prediction.intelligence.observationCount} positions)
-              </span>
-              <span className="font-mono text-[11px] text-slate-400">
-                Snapshot: {prediction.intelligence.provenance.inputSnapshotId || 'Not recorded'}
-              </span>
-            </div>
-
-            {missingNote && (
-              <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-slate-900/60 border border-slate-800/60 text-[11px] text-slate-300">
-                <Info className="h-3.5 w-3.5 text-sky-400 shrink-0 mt-0.5" />
-                <span>{missingNote}</span>
-              </div>
-            )}
-
             {prediction.intelligence.warnings
               .filter((w) => w.code !== MISSING)
               .map((w) => {
